@@ -100,12 +100,14 @@ function cmpRelation(seed: string, index: number, rng: Rng, min: number, max: nu
 }
 
 function bracketQuestion(seed: string, index: number, rng: Rng, n: number, unit: 10 | 100 | 1000) {
+    // Un nombre rond (40, 300…) serait ambigu : il est à la frontière de deux intervalles.
+    if (n % unit === 0) return null;
     const lo = Math.floor(n / unit) * unit;
     const label = (x: number) => `${fmtInt(x)} et ${fmtInt(x + unit)}`;
     const noun = unit === 10 ? 'dizaines' : unit === 100 ? 'centaines' : 'milliers';
     const ds = [lo - unit, lo + unit, lo + 2 * unit, lo - 2 * unit].filter((x) => x >= 0).map(label);
     return choiceQuestion(seed, index, rng, {
-        prompt: `Entre quelles ${noun} se trouve ${fmtInt(n)} ?`,
+        prompt: `Entre ${unit === 1000 ? 'quels' : 'quelles'} ${noun} se trouve ${fmtInt(n)} ?`,
         answer: label(lo),
         distractors: ds,
         explanation: `${fmtInt(lo)} < ${fmtInt(n)} < ${fmtInt(lo + unit)}`,

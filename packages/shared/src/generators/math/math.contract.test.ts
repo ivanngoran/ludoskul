@@ -83,6 +83,8 @@ describe('MATH — registre', () => {
             expect(h.rule.length).toBeGreaterThan(10);
             expect(h.examples.length).toBeGreaterThanOrEqual(2);
             expect(h.examples.length).toBeLessThanOrEqual(3);
+            expect(h.rule.length).toBeLessThanOrEqual(280);
+            if (h.tip !== undefined) expect(h.tip.length).toBeLessThanOrEqual(140);
         }
     });
 });
