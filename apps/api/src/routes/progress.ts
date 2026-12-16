@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import {
     accuracyPercent,
+    exerciseCodeParamsSchema,
+    exerciseCodeSchema,
     exportQuerySchema,
     migrateSyncPayload,
     progressSyncSchema,
@@ -37,6 +39,31 @@ export async function progressRoutes(app: FastifyInstance, deps: GameDeps): Prom
         const userId = await requireUserId(req, reply);
         if (!userId) return reply;
         return { progress: await progressList(userId) };
+    });
+
+    app.get('/api/progress/:code', { schema: openApiSchemas.progressOne, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = exerciseCodeParamsSchema.safeParse(req.params);
+        const code = params.success ? exerciseCodeSchema.safeParse(params.data.code) : null;
+        const exerciseId = code?.success ? await exerciseIdOf(code.data) : null;
+        if (!code?.success || !exerciseId) return sendError(reply, 404, 'NOT_FOUND', 'Exercice inconnu');
+        const p = await prisma.progress.findUnique({ where: { userId_exerciseId: { userId, exerciseId } } });
+        // Jamais joué : volets vides (pas d'erreur, l'écran affiche « à découvrir »).
+        return p
+            ? serializeProgress(p, code.data)
+            : {
+                  exerciseCode: code.data,
+                  bestScoreArcade: 0,
+                  bestAccuracyArcade: 0,
+                  maxLevelArcade: 0,
+                  totalSessionsArcade: 0,
+                  trainingQuestions: 0,
+                  trainingAccuracy: 0,
+                  trainingLevelsPracticed: [],
+                  lastPlayed: null,
+                  lastTrainingAt: null,
+              };
     });
 
     app.get('/api/stats', { schema: openApiSchemas.stats, config: perUser }, async (req, reply) => {

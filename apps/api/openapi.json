@@ -44,7 +44,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Prêt",
+            "description": "Prêt (Postgres joignable ; Redis signalé)",
             "content": {
               "application/json": {
                 "schema": {
@@ -54,10 +54,18 @@
                       "type": "boolean"
                     },
                     "db": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
                     },
                     "redis": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
                     }
                   },
                   "required": [
@@ -71,7 +79,7 @@
             }
           },
           "503": {
-            "description": "Pas prêt (DB non branchée)",
+            "description": "Pas prêt (Postgres injoignable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -81,10 +89,18 @@
                       "type": "boolean"
                     },
                     "db": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
                     },
                     "redis": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down"
+                      ]
                     }
                   },
                   "required": [
@@ -102,9 +118,38 @@
     },
     "/api/exercises": {
       "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "includeInactive",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MATHS",
+                "FRANCAIS",
+                "SCIENCES",
+                "HISTGEO",
+                "ANGLAIS"
+              ]
+            },
+            "in": "query",
+            "name": "subject",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Catalogue",
+            "description": "Catalogue (44 exercices)",
             "content": {
               "application/json": {
                 "schema": {
@@ -143,14 +188,56 @@
                               "VOL",
                               "REP",
                               "SUITE",
-                              "PROB"
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
                             ]
                           },
                           "name": {
                             "type": "string"
                           },
-                          "category": {
+                          "description": {
                             "type": "string"
+                          },
+                          "subject": {
+                            "type": "string",
+                            "enum": [
+                              "MATHS",
+                              "FRANCAIS",
+                              "SCIENCES",
+                              "HISTGEO",
+                              "ANGLAIS"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "CALCUL",
+                              "NOMBRES",
+                              "MESURES",
+                              "GEOMETRIE",
+                              "LOGIQUE",
+                              "FRANCAIS",
+                              "SCIENCES",
+                              "HISTGEO",
+                              "ANGLAIS"
+                            ]
                           },
                           "icon": {
                             "type": "string"
@@ -162,6 +249,12 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "isActive": {
+                            "type": "boolean"
+                          },
+                          "available": {
+                            "type": "boolean"
                           },
                           "bestScoreArcade": {
                             "type": "integer",
@@ -182,10 +275,14 @@
                         "required": [
                           "code",
                           "name",
+                          "description",
+                          "subject",
                           "category",
                           "icon",
                           "color",
                           "order",
+                          "isActive",
+                          "available",
                           "bestScoreArcade",
                           "maxLevelArcade",
                           "trainingQuestions"
@@ -201,6 +298,72 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -210,7 +373,9 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
             },
             "in": "path",
             "name": "code",
@@ -219,7 +384,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Détail exercice",
+            "description": "Détail exercice + aide",
             "content": {
               "application/json": {
                 "schema": {
@@ -253,7 +418,25 @@
                         "VOL",
                         "REP",
                         "SUITE",
-                        "PROB"
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
                       ]
                     },
                     "name": {
@@ -261,6 +444,39 @@
                     },
                     "description": {
                       "type": "string"
+                    },
+                    "subject": {
+                      "type": "string",
+                      "enum": [
+                        "MATHS",
+                        "FRANCAIS",
+                        "SCIENCES",
+                        "HISTGEO",
+                        "ANGLAIS"
+                      ]
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "CALCUL",
+                        "NOMBRES",
+                        "MESURES",
+                        "GEOMETRIE",
+                        "LOGIQUE",
+                        "FRANCAIS",
+                        "SCIENCES",
+                        "HISTGEO",
+                        "ANGLAIS"
+                      ]
+                    },
+                    "icon": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
                     },
                     "levels": {
                       "type": "number",
@@ -344,14 +560,38 @@
                       "maximum": 9007199254740991
                     },
                     "help": {
+                      "nullable": true,
                       "type": "object",
-                      "additionalProperties": {}
+                      "properties": {
+                        "rule": {
+                          "type": "string"
+                        },
+                        "examples": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "tip": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "rule",
+                        "examples"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "code",
                     "name",
                     "description",
+                    "subject",
+                    "category",
+                    "icon",
+                    "color",
+                    "available",
                     "levels",
                     "questionsPerLevel",
                     "modes",
@@ -396,6 +636,39 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -405,7 +678,29 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "in": "query",
+            "name": "level",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "in": "query",
+            "name": "index",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
             },
             "in": "path",
             "name": "code",
@@ -438,77 +733,100 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/badges": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "Badges",
+          },
+          "400": {
+            "description": "Erreur 400",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "badges": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "xpBonus": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "icon": {
-                            "type": "string"
-                          },
-                          "requires": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "earned": {
-                            "type": "boolean",
-                            "enum": [
-                              false
-                            ]
-                          },
-                          "earnedAt": {
-                            "type": "string",
-                            "nullable": true,
-                            "enum": [
-                              null
-                            ]
-                          }
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
                         },
-                        "required": [
-                          "code",
-                          "name",
-                          "description",
-                          "xpBonus",
-                          "icon",
-                          "earned",
-                          "earnedAt"
-                        ],
-                        "additionalProperties": false
-                      }
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
-                    "badges"
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -555,7 +873,25 @@
                       "VOL",
                       "REP",
                       "SUITE",
-                      "PROB"
+                      "PROB",
+                      "CONJ",
+                      "HOMO",
+                      "GRAM",
+                      "VOCAB",
+                      "ACCORD",
+                      "ALPHA",
+                      "ANIMAL",
+                      "BODY",
+                      "SPACE",
+                      "MATTER",
+                      "PLANT",
+                      "CAPITAL",
+                      "WORLD",
+                      "HIST",
+                      "CIVIC",
+                      "EN_WORDS",
+                      "EN_BASICS",
+                      "EN_PHRASE"
                     ]
                   },
                   "mode": {
@@ -569,11 +905,20 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 15
+                  },
+                  "inputMode": {
+                    "type": "string",
+                    "enum": [
+                      "mouse",
+                      "touch",
+                      "keyboard"
+                    ]
                   }
                 },
                 "required": [
                   "exerciseCode",
-                  "mode"
+                  "mode",
+                  "inputMode"
                 ],
                 "additionalProperties": false
               }
@@ -588,15 +933,8 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "sessionId": {
+                    "id": {
                       "type": "string"
-                    },
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "TRAINING",
-                        "ARCADE"
-                      ]
                     },
                     "exerciseCode": {
                       "type": "string",
@@ -626,10 +964,91 @@
                         "VOL",
                         "REP",
                         "SUITE",
-                        "PROB"
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
                       ]
                     },
-                    "seedBase": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "TRAINING",
+                        "ARCADE"
+                      ]
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "blockIndex": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "nextIndex": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "score": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "trainingScore": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "streak": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "lives": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "correct": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "levelsCleared": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "awaitingComplete": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "sessionId": {
                       "type": "string"
                     },
                     "startLevel": {
@@ -637,16 +1056,34 @@
                       "minimum": 1,
                       "maximum": 15
                     },
+                    "timeLimit": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "serverTime": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "sessionId",
-                    "mode",
+                    "id",
                     "exerciseCode",
-                    "seedBase",
+                    "mode",
+                    "level",
+                    "blockIndex",
+                    "nextIndex",
+                    "score",
+                    "trainingScore",
+                    "streak",
+                    "lives",
+                    "correct",
+                    "total",
+                    "levelsCleared",
+                    "awaitingComplete",
+                    "createdAt",
+                    "sessionId",
                     "startLevel",
+                    "timeLimit",
                     "serverTime"
                   ],
                   "additionalProperties": false
@@ -687,8 +1124,140 @@
               }
             }
           },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "429": {
             "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur 503",
             "content": {
               "application/json": {
                 "schema": {
@@ -769,7 +1338,25 @@
                               "VOL",
                               "REP",
                               "SUITE",
-                              "PROB"
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
                             ]
                           },
                           "mode": {
@@ -789,10 +1376,17 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "seedBase": {
-                            "type": "string"
+                          "nextIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           },
                           "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "trainingScore": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -816,6 +1410,17 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "levelsCleared": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "awaitingComplete": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -824,12 +1429,16 @@
                           "mode",
                           "level",
                           "blockIndex",
-                          "seedBase",
+                          "nextIndex",
                           "score",
+                          "trainingScore",
                           "streak",
                           "lives",
                           "correct",
-                          "total"
+                          "total",
+                          "levelsCleared",
+                          "awaitingComplete",
+                          "createdAt"
                         ],
                         "additionalProperties": false
                       }
@@ -837,6 +1446,72 @@
                   },
                   "required": [
                     "sessions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -851,7 +1526,29 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 15
+            },
+            "in": "query",
+            "name": "level",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "in": "query",
+            "name": "block",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "in": "path",
             "name": "id",
@@ -899,6 +1596,50 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "nextIndex": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "answered": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "correct": {
+                            "type": "boolean"
+                          },
+                          "timedOut": {
+                            "type": "boolean"
+                          },
+                          "chosen": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "correctAnswer": {
+                            "type": "string"
+                          },
+                          "explanation": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "correct",
+                          "timedOut",
+                          "chosen",
+                          "correctAnswer",
+                          "explanation"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "questions": {
                       "minItems": 3,
                       "maxItems": 3,
@@ -927,7 +1668,25 @@
                           },
                           "asset": {
                             "nullable": true,
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": {}
+                          },
+                          "optionsKind": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "shape2d",
+                              "shape3d",
+                              "emoji"
+                            ]
                           }
                         },
                         "required": [
@@ -939,6 +1698,9 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "serverTime": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -949,7 +1711,76 @@
                     "indicative",
                     "seed",
                     "lives",
-                    "questions"
+                    "nextIndex",
+                    "answered",
+                    "questions",
+                    "serverTime"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -958,6 +1789,72 @@
           },
           "404": {
             "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -1018,7 +1915,9 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "in": "path",
             "name": "id",
@@ -1039,10 +1938,9 @@
                       "maximum": 15
                     },
                     "blockIndex": {
-                      "type": "number",
-                      "enum": [
-                        0
-                      ]
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "seed": {
                       "type": "string"
@@ -1091,8 +1989,107 @@
               }
             }
           },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "404": {
             "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -1144,7 +2141,7 @@
                   "blockIndex": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 100000
                   },
                   "index": {
                     "type": "integer",
@@ -1153,16 +2150,21 @@
                   },
                   "questionHash": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 64
                   },
                   "chosen": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "timedOut": {
+                    "type": "boolean"
                   },
                   "timeMs": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 3600000
                   },
                   "inputMode": {
                     "type": "string",
@@ -1177,7 +2179,6 @@
                   "level",
                   "index",
                   "questionHash",
-                  "chosen",
                   "timeMs",
                   "inputMode"
                 ],
@@ -1189,7 +2190,9 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "in": "path",
             "name": "id",
@@ -1198,7 +2201,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Réponse validée",
+            "description": "Réponse validée (bonne réponse + explication)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1213,6 +2216,9 @@
                           ]
                         },
                         "correct": {
+                          "type": "boolean"
+                        },
+                        "timedOut": {
                           "type": "boolean"
                         },
                         "points": {
@@ -1234,15 +2240,79 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 15
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "correctAnswer": {
+                          "type": "string"
+                        },
+                        "explanation": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "fast": {
+                          "type": "boolean"
+                        },
+                        "levelCompleted": {
+                          "type": "boolean"
+                        },
+                        "levelBonus": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "nextLevel": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "gameOver": {
+                          "type": "boolean"
+                        },
+                        "finished": {
+                          "type": "boolean"
+                        },
+                        "xpGained": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "badges": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "mode",
                         "correct",
+                        "timedOut",
                         "points",
                         "streak",
                         "lives",
-                        "score"
+                        "score",
+                        "level",
+                        "index",
+                        "correctAnswer",
+                        "explanation",
+                        "fast",
+                        "levelCompleted",
+                        "levelBonus",
+                        "nextLevel",
+                        "gameOver",
+                        "finished",
+                        "xpGained",
+                        "badges"
                       ],
                       "additionalProperties": false
                     },
@@ -1263,6 +2333,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "trainingScore": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "streakLocal": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -1270,14 +2345,68 @@
                         },
                         "tip": {
                           "type": "string"
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 15
+                        },
+                        "index": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "correctAnswer": {
+                          "type": "string"
+                        },
+                        "explanation": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "fast": {
+                          "type": "boolean"
+                        },
+                        "blockIndex": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "blockCompleted": {
+                          "type": "boolean"
+                        },
+                        "blockAccuracy": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "nextBlockIndex": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "badges": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "mode",
                         "correct",
                         "trainingPoints",
+                        "trainingScore",
                         "streakLocal",
-                        "tip"
+                        "tip",
+                        "level",
+                        "index",
+                        "correctAnswer",
+                        "explanation",
+                        "fast",
+                        "blockIndex",
+                        "blockCompleted",
+                        "blockAccuracy",
+                        "nextBlockIndex",
+                        "badges"
                       ],
                       "additionalProperties": false
                     }
@@ -1319,8 +2448,74 @@
               }
             }
           },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "404": {
             "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
             "content": {
               "application/json": {
                 "schema": {
@@ -1431,13 +2626,9 @@
                 "type": "object",
                 "properties": {
                   "assisted": {
-                    "default": false,
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "assisted"
-                ],
                 "additionalProperties": false
               }
             }
@@ -1446,7 +2637,9 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "in": "path",
             "name": "id",
@@ -1485,7 +2678,15 @@
                     "accuracy": {
                       "type": "number"
                     },
+                    "timeSpent": {
+                      "type": "number"
+                    },
                     "xpGained": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "playerLevel": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
@@ -1496,12 +2697,87 @@
                         "type": "string"
                       }
                     },
+                    "underReview": {
+                      "type": "boolean"
+                    },
                     "ranking": {
-                      "type": "string",
                       "nullable": true,
-                      "enum": [
-                        null
-                      ]
+                      "type": "object",
+                      "properties": {
+                        "exerciseCode": {
+                          "type": "string",
+                          "enum": [
+                            "ADD",
+                            "SUB",
+                            "MUL",
+                            "DIV",
+                            "MIX",
+                            "TAB",
+                            "CMP",
+                            "FRAC",
+                            "DECI",
+                            "POURC",
+                            "COMP10",
+                            "DOUBLE",
+                            "TIME",
+                            "MES",
+                            "MONEY",
+                            "SHAPE_2D",
+                            "SHAPE_3D",
+                            "PROP",
+                            "SYM",
+                            "PERIM",
+                            "AREA",
+                            "ANGLE",
+                            "VOL",
+                            "REP",
+                            "SUITE",
+                            "PROB",
+                            "CONJ",
+                            "HOMO",
+                            "GRAM",
+                            "VOCAB",
+                            "ACCORD",
+                            "ALPHA",
+                            "ANIMAL",
+                            "BODY",
+                            "SPACE",
+                            "MATTER",
+                            "PLANT",
+                            "CAPITAL",
+                            "WORLD",
+                            "HIST",
+                            "CIVIC",
+                            "EN_WORDS",
+                            "EN_BASICS",
+                            "EN_PHRASE"
+                          ]
+                        },
+                        "weekStart": {
+                          "type": "string"
+                        },
+                        "weekRank": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "weekScore": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "public": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "exerciseCode",
+                        "weekStart",
+                        "weekRank",
+                        "weekScore",
+                        "public"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -1510,9 +2786,2862 @@
                     "correct",
                     "total",
                     "accuracy",
+                    "timeSpent",
                     "xpGained",
+                    "playerLevel",
                     "badges",
+                    "underReview",
                     "ranking"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{id}/stop": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session training arrêtée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "TRAINING"
+                      ]
+                    },
+                    "questions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "correct": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "accuracy": {
+                      "type": "number"
+                    },
+                    "trainingScore": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "xpGained": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "playerLevel": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "questions",
+                    "correct",
+                    "accuracy",
+                    "trainingScore",
+                    "xpGained",
+                    "playerLevel",
+                    "badges"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{id}/abandon": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session abandonnée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "TRAINING",
+                        "ARCADE"
+                      ]
+                    },
+                    "maxLevel": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 15
+                    },
+                    "saved": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "xpGained": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "maxLevel",
+                    "saved",
+                    "xpGained",
+                    "badges"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/progress": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Progression 2 volets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "progress": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "exerciseCode": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "SUB",
+                              "MUL",
+                              "DIV",
+                              "MIX",
+                              "TAB",
+                              "CMP",
+                              "FRAC",
+                              "DECI",
+                              "POURC",
+                              "COMP10",
+                              "DOUBLE",
+                              "TIME",
+                              "MES",
+                              "MONEY",
+                              "SHAPE_2D",
+                              "SHAPE_3D",
+                              "PROP",
+                              "SYM",
+                              "PERIM",
+                              "AREA",
+                              "ANGLE",
+                              "VOL",
+                              "REP",
+                              "SUITE",
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
+                            ]
+                          },
+                          "bestScoreArcade": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "bestAccuracyArcade": {
+                            "type": "number"
+                          },
+                          "maxLevelArcade": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "totalSessionsArcade": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "trainingQuestions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "trainingAccuracy": {
+                            "type": "number"
+                          },
+                          "trainingLevelsPracticed": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "lastPlayed": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastTrainingAt": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "exerciseCode",
+                          "bestScoreArcade",
+                          "bestAccuracyArcade",
+                          "maxLevelArcade",
+                          "totalSessionsArcade",
+                          "trainingQuestions",
+                          "trainingAccuracy",
+                          "trainingLevelsPracticed",
+                          "lastPlayed",
+                          "lastTrainingAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "progress"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/progress/{code}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "in": "path",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progression d’un exercice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exerciseCode": {
+                      "type": "string",
+                      "enum": [
+                        "ADD",
+                        "SUB",
+                        "MUL",
+                        "DIV",
+                        "MIX",
+                        "TAB",
+                        "CMP",
+                        "FRAC",
+                        "DECI",
+                        "POURC",
+                        "COMP10",
+                        "DOUBLE",
+                        "TIME",
+                        "MES",
+                        "MONEY",
+                        "SHAPE_2D",
+                        "SHAPE_3D",
+                        "PROP",
+                        "SYM",
+                        "PERIM",
+                        "AREA",
+                        "ANGLE",
+                        "VOL",
+                        "REP",
+                        "SUITE",
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
+                      ]
+                    },
+                    "bestScoreArcade": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "bestAccuracyArcade": {
+                      "type": "number"
+                    },
+                    "maxLevelArcade": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "totalSessionsArcade": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "trainingQuestions": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "trainingAccuracy": {
+                      "type": "number"
+                    },
+                    "trainingLevelsPracticed": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "lastPlayed": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastTrainingAt": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "exerciseCode",
+                    "bestScoreArcade",
+                    "bestAccuracyArcade",
+                    "maxLevelArcade",
+                    "totalSessionsArcade",
+                    "trainingQuestions",
+                    "trainingAccuracy",
+                    "trainingLevelsPracticed",
+                    "lastPlayed",
+                    "lastTrainingAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Statistiques",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "sessionsArcade": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "completedArcade": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "questionsTraining": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "xp": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "avgAccuracyArcade": {
+                          "type": "number"
+                        },
+                        "avgAccuracyTraining": {
+                          "type": "number"
+                        },
+                        "streakDays": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "badges": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sessionsArcade",
+                        "completedArcade",
+                        "questionsTraining",
+                        "xp",
+                        "level",
+                        "avgAccuracyArcade",
+                        "avgAccuracyTraining",
+                        "streakDays",
+                        "badges"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "byExercise": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "SUB",
+                              "MUL",
+                              "DIV",
+                              "MIX",
+                              "TAB",
+                              "CMP",
+                              "FRAC",
+                              "DECI",
+                              "POURC",
+                              "COMP10",
+                              "DOUBLE",
+                              "TIME",
+                              "MES",
+                              "MONEY",
+                              "SHAPE_2D",
+                              "SHAPE_3D",
+                              "PROP",
+                              "SYM",
+                              "PERIM",
+                              "AREA",
+                              "ANGLE",
+                              "VOL",
+                              "REP",
+                              "SUITE",
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
+                            ]
+                          },
+                          "sessionsArcade": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "avgScoreArcade": {
+                            "type": "number"
+                          },
+                          "bestScoreArcade": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "trainingQuestions": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "avgAccuracyTraining": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "sessionsArcade",
+                          "avgScoreArcade",
+                          "bestScoreArcade",
+                          "trainingQuestions",
+                          "avgAccuracyTraining"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "lastSessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "exerciseCode": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "SUB",
+                              "MUL",
+                              "DIV",
+                              "MIX",
+                              "TAB",
+                              "CMP",
+                              "FRAC",
+                              "DECI",
+                              "POURC",
+                              "COMP10",
+                              "DOUBLE",
+                              "TIME",
+                              "MES",
+                              "MONEY",
+                              "SHAPE_2D",
+                              "SHAPE_3D",
+                              "PROP",
+                              "SYM",
+                              "PERIM",
+                              "AREA",
+                              "ANGLE",
+                              "VOL",
+                              "REP",
+                              "SUITE",
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
+                            ]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "TRAINING",
+                              "ARCADE"
+                            ]
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "trainingScore": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "correct": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accuracy": {
+                            "type": "number"
+                          },
+                          "maxLevel": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "completed": {
+                            "type": "boolean"
+                          },
+                          "stopped": {
+                            "type": "boolean"
+                          },
+                          "abandoned": {
+                            "type": "boolean"
+                          },
+                          "assisted": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "finishedAt": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "exerciseCode",
+                          "mode",
+                          "score",
+                          "trainingScore",
+                          "correct",
+                          "total",
+                          "accuracy",
+                          "maxLevel",
+                          "completed",
+                          "stopped",
+                          "abandoned",
+                          "assisted",
+                          "createdAt",
+                          "finishedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "totals",
+                    "byExercise",
+                    "lastSessions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/badges": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Badges (earned si Bearer valide)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "xpBonus": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "icon": {
+                            "type": "string"
+                          },
+                          "requires": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "earned": {
+                            "type": "boolean"
+                          },
+                          "earnedAt": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "name",
+                          "description",
+                          "xpBonus",
+                          "icon",
+                          "earned",
+                          "earnedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "badges"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/progress/sync": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "string",
+                        "enum": [
+                          "ludo:v1"
+                        ]
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "clientProgress": {
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "exerciseCode": {
+                              "type": "string",
+                              "enum": [
+                                "ADD",
+                                "SUB",
+                                "MUL",
+                                "DIV",
+                                "MIX",
+                                "TAB",
+                                "CMP",
+                                "FRAC",
+                                "DECI",
+                                "POURC",
+                                "COMP10",
+                                "DOUBLE",
+                                "TIME",
+                                "MES",
+                                "MONEY",
+                                "SHAPE_2D",
+                                "SHAPE_3D",
+                                "PROP",
+                                "SYM",
+                                "PERIM",
+                                "AREA",
+                                "ANGLE",
+                                "VOL",
+                                "REP",
+                                "SUITE",
+                                "PROB",
+                                "CONJ",
+                                "HOMO",
+                                "GRAM",
+                                "VOCAB",
+                                "ACCORD",
+                                "ALPHA",
+                                "ANIMAL",
+                                "BODY",
+                                "SPACE",
+                                "MATTER",
+                                "PLANT",
+                                "CAPITAL",
+                                "WORLD",
+                                "HIST",
+                                "CIVIC",
+                                "EN_WORDS",
+                                "EN_BASICS",
+                                "EN_PHRASE"
+                              ]
+                            },
+                            "bestScoreArcade": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            },
+                            "maxLevelArcade": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            },
+                            "totalSessionsArcade": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            },
+                            "trainingQuestions": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            "trainingAccuracy": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            },
+                            "trainingLevelsPracticed": {
+                              "maxItems": 15,
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 15
+                              }
+                            },
+                            "lastTrainingAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            }
+                          },
+                          "required": [
+                            "exerciseCode"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "clientPrefs": {
+                        "type": "object",
+                        "properties": {
+                          "theme": {
+                            "type": "string",
+                            "enum": [
+                              "default",
+                              "nuit",
+                              "doux",
+                              "contraste"
+                            ]
+                          },
+                          "accessibility": {
+                            "type": "object",
+                            "properties": {
+                              "contrast": {
+                                "type": "boolean"
+                              },
+                              "dyslexiaFont": {
+                                "type": "boolean"
+                              },
+                              "reducedMotion": {
+                                "type": "boolean"
+                              },
+                              "soundOn": {
+                                "type": "boolean"
+                              },
+                              "fontScale": {
+                                "type": "number",
+                                "minimum": 0.75,
+                                "maximum": 2
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          }
+                        },
+                        "required": [
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "counters": {
+                        "type": "object",
+                        "properties": {
+                          "helpOpens": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          },
+                          "ttsPlays": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "string",
+                        "enum": [
+                          "ludo:v0"
+                        ]
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      "clientProgress": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "best": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000
+                            },
+                            "maxLevel": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 15
+                            },
+                            "trainingCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            "levels": {
+                              "maxItems": 15,
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 15
+                              }
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fusion locale/cloud",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merged": {
+                      "type": "object",
+                      "properties": {
+                        "progress": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "exerciseCode": {
+                                "type": "string",
+                                "enum": [
+                                  "ADD",
+                                  "SUB",
+                                  "MUL",
+                                  "DIV",
+                                  "MIX",
+                                  "TAB",
+                                  "CMP",
+                                  "FRAC",
+                                  "DECI",
+                                  "POURC",
+                                  "COMP10",
+                                  "DOUBLE",
+                                  "TIME",
+                                  "MES",
+                                  "MONEY",
+                                  "SHAPE_2D",
+                                  "SHAPE_3D",
+                                  "PROP",
+                                  "SYM",
+                                  "PERIM",
+                                  "AREA",
+                                  "ANGLE",
+                                  "VOL",
+                                  "REP",
+                                  "SUITE",
+                                  "PROB",
+                                  "CONJ",
+                                  "HOMO",
+                                  "GRAM",
+                                  "VOCAB",
+                                  "ACCORD",
+                                  "ALPHA",
+                                  "ANIMAL",
+                                  "BODY",
+                                  "SPACE",
+                                  "MATTER",
+                                  "PLANT",
+                                  "CAPITAL",
+                                  "WORLD",
+                                  "HIST",
+                                  "CIVIC",
+                                  "EN_WORDS",
+                                  "EN_BASICS",
+                                  "EN_PHRASE"
+                                ]
+                              },
+                              "bestScoreArcade": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "bestAccuracyArcade": {
+                                "type": "number"
+                              },
+                              "maxLevelArcade": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "totalSessionsArcade": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "trainingQuestions": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "trainingAccuracy": {
+                                "type": "number"
+                              },
+                              "trainingLevelsPracticed": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "lastPlayed": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastTrainingAt": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "exerciseCode",
+                              "bestScoreArcade",
+                              "bestAccuracyArcade",
+                              "maxLevelArcade",
+                              "totalSessionsArcade",
+                              "trainingQuestions",
+                              "trainingAccuracy",
+                              "trainingLevelsPracticed",
+                              "lastPlayed",
+                              "lastTrainingAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "prefs": {
+                          "type": "object",
+                          "properties": {
+                            "theme": {
+                              "type": "string"
+                            },
+                            "accessibility": {
+                              "type": "object",
+                              "additionalProperties": {}
+                            },
+                            "updatedAt": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "theme",
+                            "accessibility",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "counters": {
+                          "type": "object",
+                          "properties": {
+                            "helpOpens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "ttsPlays": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "helpOpens",
+                            "ttsPlays"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "progress",
+                        "prefs",
+                        "counters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "conflicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "scope": {
+                            "type": "string",
+                            "enum": [
+                              "arcade",
+                              "training",
+                              "prefs",
+                              "counters"
+                            ]
+                          },
+                          "exerciseCode": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "SUB",
+                              "MUL",
+                              "DIV",
+                              "MIX",
+                              "TAB",
+                              "CMP",
+                              "FRAC",
+                              "DECI",
+                              "POURC",
+                              "COMP10",
+                              "DOUBLE",
+                              "TIME",
+                              "MES",
+                              "MONEY",
+                              "SHAPE_2D",
+                              "SHAPE_3D",
+                              "PROP",
+                              "SYM",
+                              "PERIM",
+                              "AREA",
+                              "ANGLE",
+                              "VOL",
+                              "REP",
+                              "SUITE",
+                              "PROB",
+                              "CONJ",
+                              "HOMO",
+                              "GRAM",
+                              "VOCAB",
+                              "ACCORD",
+                              "ALPHA",
+                              "ANIMAL",
+                              "BODY",
+                              "SPACE",
+                              "MATTER",
+                              "PLANT",
+                              "CAPITAL",
+                              "WORLD",
+                              "HIST",
+                              "CIVIC",
+                              "EN_WORDS",
+                              "EN_BASICS",
+                              "EN_PHRASE"
+                            ]
+                          },
+                          "resolution": {
+                            "type": "string",
+                            "enum": [
+                              "server",
+                              "merge"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "scope",
+                          "resolution"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "merged",
+                    "conflicts",
+                    "badges"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/daily": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Défi du jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "exerciseCode": {
+                      "type": "string",
+                      "enum": [
+                        "ADD",
+                        "SUB",
+                        "MUL",
+                        "DIV",
+                        "MIX",
+                        "TAB",
+                        "CMP",
+                        "FRAC",
+                        "DECI",
+                        "POURC",
+                        "COMP10",
+                        "DOUBLE",
+                        "TIME",
+                        "MES",
+                        "MONEY",
+                        "SHAPE_2D",
+                        "SHAPE_3D",
+                        "PROP",
+                        "SYM",
+                        "PERIM",
+                        "AREA",
+                        "ANGLE",
+                        "VOL",
+                        "REP",
+                        "SUITE",
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
+                      ]
+                    },
+                    "level": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 15
+                    },
+                    "goal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "progress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "done": {
+                      "type": "boolean"
+                    },
+                    "rewardXp": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "rewarded": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "exerciseCode",
+                    "level",
+                    "goal",
+                    "progress",
+                    "done",
+                    "rewardXp",
+                    "rewarded",
+                    "streakDays"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "childId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Export RGPD complet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "enum": [
+                        "ludoskul-export-v1"
+                      ]
+                    },
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "profile": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "identities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "family": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "progress": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "badges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "rankings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    },
+                    "dailyRewards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "exportedAt",
+                    "profile",
+                    "identities",
+                    "devices",
+                    "family",
+                    "sessions",
+                    "progress",
+                    "badges",
+                    "rankings",
+                    "dailyRewards"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ranking/{code}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "all"
+              ]
+            },
+            "in": "query",
+            "name": "period",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "weekStart",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "in": "path",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top public (arcade)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exerciseCode": {
+                      "type": "string",
+                      "enum": [
+                        "ADD",
+                        "SUB",
+                        "MUL",
+                        "DIV",
+                        "MIX",
+                        "TAB",
+                        "CMP",
+                        "FRAC",
+                        "DECI",
+                        "POURC",
+                        "COMP10",
+                        "DOUBLE",
+                        "TIME",
+                        "MES",
+                        "MONEY",
+                        "SHAPE_2D",
+                        "SHAPE_3D",
+                        "PROP",
+                        "SYM",
+                        "PERIM",
+                        "AREA",
+                        "ANGLE",
+                        "VOL",
+                        "REP",
+                        "SUITE",
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
+                      ]
+                    },
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "all"
+                      ]
+                    },
+                    "weekStart": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "pseudo": {
+                            "type": "string"
+                          },
+                          "avatarId": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accuracy": {
+                            "type": "number"
+                          },
+                          "timeSpent": {
+                            "type": "number"
+                          },
+                          "isMe": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "pseudo",
+                          "avatarId",
+                          "country",
+                          "score",
+                          "accuracy",
+                          "timeSpent",
+                          "isMe"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "me": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "rank": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "accuracy": {
+                          "type": "number"
+                        },
+                        "timeSpent": {
+                          "type": "number"
+                        },
+                        "public": {
+                          "type": "boolean"
+                        },
+                        "delta": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "rank",
+                        "score",
+                        "accuracy",
+                        "timeSpent",
+                        "public",
+                        "delta"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "exerciseCode",
+                    "period",
+                    "weekStart",
+                    "entries",
+                    "nextCursor",
+                    "me"
                   ],
                   "additionalProperties": false
                 }
@@ -1584,68 +5713,309 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/sessions/{id}/stop": {
-      "post": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Session training arrêtée",
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "mode": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ranking/{code}/me": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "all"
+              ]
+            },
+            "in": "query",
+            "name": "period",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "in": "query",
+            "name": "weekStart",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "in": "path",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mon rang ± 3",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exerciseCode": {
                       "type": "string",
                       "enum": [
-                        "TRAINING"
+                        "ADD",
+                        "SUB",
+                        "MUL",
+                        "DIV",
+                        "MIX",
+                        "TAB",
+                        "CMP",
+                        "FRAC",
+                        "DECI",
+                        "POURC",
+                        "COMP10",
+                        "DOUBLE",
+                        "TIME",
+                        "MES",
+                        "MONEY",
+                        "SHAPE_2D",
+                        "SHAPE_3D",
+                        "PROP",
+                        "SYM",
+                        "PERIM",
+                        "AREA",
+                        "ANGLE",
+                        "VOL",
+                        "REP",
+                        "SUITE",
+                        "PROB",
+                        "CONJ",
+                        "HOMO",
+                        "GRAM",
+                        "VOCAB",
+                        "ACCORD",
+                        "ALPHA",
+                        "ANIMAL",
+                        "BODY",
+                        "SPACE",
+                        "MATTER",
+                        "PLANT",
+                        "CAPITAL",
+                        "WORLD",
+                        "HIST",
+                        "CIVIC",
+                        "EN_WORDS",
+                        "EN_BASICS",
+                        "EN_PHRASE"
                       ]
                     },
-                    "questions": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "all"
+                      ]
                     },
-                    "accuracy": {
-                      "type": "number"
+                    "weekStart": {
+                      "nullable": true,
+                      "type": "string"
                     },
-                    "trainingScore": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                    "me": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "rank": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "accuracy": {
+                          "type": "number"
+                        },
+                        "timeSpent": {
+                          "type": "number"
+                        },
+                        "public": {
+                          "type": "boolean"
+                        },
+                        "delta": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "rank",
+                        "score",
+                        "accuracy",
+                        "timeSpent",
+                        "public",
+                        "delta"
+                      ],
+                      "additionalProperties": false
                     },
-                    "xpGained": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "badges": {
+                    "around": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "pseudo": {
+                            "type": "string"
+                          },
+                          "avatarId": {
+                            "type": "string"
+                          },
+                          "country": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accuracy": {
+                            "type": "number"
+                          },
+                          "timeSpent": {
+                            "type": "number"
+                          },
+                          "isMe": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "pseudo",
+                          "avatarId",
+                          "country",
+                          "score",
+                          "accuracy",
+                          "timeSpent",
+                          "isMe"
+                        ],
+                        "additionalProperties": false
                       }
                     }
                   },
                   "required": [
-                    "mode",
-                    "questions",
-                    "accuracy",
-                    "trainingScore",
-                    "xpGained",
-                    "badges"
+                    "exerciseCode",
+                    "period",
+                    "weekStart",
+                    "me",
+                    "around"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -1684,43 +6054,100 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/sessions/{id}/abandon": {
-      "post": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Session abandonnée",
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "mode": {
-                      "type": "string",
-                      "enum": [
-                        "TRAINING",
-                        "ARCADE"
-                      ]
-                    },
-                    "maxLevel": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 15
-                    },
-                    "saved": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ranking/{code}/report": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pseudo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 16,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "pseudo",
+                      "score"
+                    ]
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "pseudo",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "in": "path",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Signalement reçu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
                       "type": "boolean",
                       "enum": [
                         true
@@ -1728,9 +6155,73 @@
                     }
                   },
                   "required": [
-                    "mode",
-                    "maxLevel",
-                    "saved"
+                    "received"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -1739,6 +6230,39 @@
           },
           "404": {
             "description": "Erreur 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -1784,43 +6308,37 @@
                   "type": "object",
                   "properties": {
                     "pilote6": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
+                      "type": "boolean"
+                    },
+                    "allExercises": {
+                      "type": "boolean"
+                    },
+                    "subjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "daily": {
+                      "type": "boolean"
                     },
                     "providers": {
                       "type": "object",
                       "properties": {
                         "google": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
+                          "type": "boolean"
                         },
                         "apple": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
+                          "type": "boolean"
                         },
                         "email": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
+                          "type": "boolean"
                         },
                         "phone": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
+                          "type": "boolean"
                         },
                         "guest": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1833,30 +6351,57 @@
                       "additionalProperties": false
                     },
                     "tts": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
+                      "type": "boolean"
                     },
                     "ranking": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
+                      "type": "boolean"
                     },
                     "maintenance": {
-                      "type": "boolean",
-                      "enum": [
-                        false
-                      ]
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "pilote6",
+                    "allExercises",
+                    "subjects",
+                    "daily",
                     "providers",
                     "tts",
                     "ranking",
                     "maintenance"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }
@@ -4518,6 +9063,39 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Erreur 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -4537,6 +9115,39 @@
           },
           "401": {
             "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur 403",
             "content": {
               "application/json": {
                 "schema": {

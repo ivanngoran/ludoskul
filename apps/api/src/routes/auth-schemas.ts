@@ -117,11 +117,12 @@ export const authSchemas: Record<string, FastifySchema> = {
     unlinkIdentity: {
         response: { 204: { description: 'Moyen retiré' }, ...err(401, 404, 409) },
     },
+    // Cookie refresh : en-tête `X-Ludoskul-CSRF: 1` obligatoire, sinon 403 CSRF_REQUIRED (10-§2).
     refresh: {
-        response: { ...ok(200, 'Session renouvelée', refreshResultSchema), ...err(401) },
+        response: { ...ok(200, 'Session renouvelée', refreshResultSchema), ...err(401, 403) },
     },
     logout: {
-        response: { 204: { description: 'Déconnecté' }, ...err(401) },
+        response: { 204: { description: 'Déconnecté' }, ...err(401, 403) },
     },
     devices: {
         response: { ...ok(200, 'Appareils', deviceListSchema), ...err(401) },

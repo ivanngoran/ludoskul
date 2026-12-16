@@ -91,7 +91,8 @@
 
 ## BE-EPIC-3 — Exercices + générateurs pilote + TTS
 
-- [ ] **BE-3.1 Catalogue lecture (6 actifs + 20 inactifs)**
+- [x] **BE-3.1 Catalogue lecture (6 actifs + 20 inactifs)**
+      Statut : Fait (2026-12-16) : 44 exercices actifs (décision produit), `subject/category/available`, meilleurs scores perso si Bearer, `help = helpFor(code)` (nullable), `?subject=` ; `available=false` → `POST sessions` 503 `EXERCISE_UNAVAILABLE`.
       Faire : `GET exercises` (6 pilotes + champs `bestScoreArcade,trainingQuestions`), `GET exercises/:code` (levels 15, questionsPerLevel 3, modes, timeLimits + `training:indicatif`, help formules/tables/conversions). `?includeInactive=1` (admin/test) retourne 26.
       Acceptation : codes pilotes exacts ADD,SUB,TAB,SHAPE_2D,TIME,SUITE ; help hors chrono ; 404 code inconnu.
       Tests : contrat + ordre affichage.
@@ -114,90 +115,106 @@
 
 ## BE-EPIC-4 — Sessions 2 modes + scoring serveur
 
-- [ ] **BE-4.1 Création sessions + changement niveau training**
+- [x] **BE-4.1 Création sessions + changement niveau training**
+      Statut : Fait : sessions persistées (Bearer, invité accepté), 409 `SESSION_ACTIVE` + `details.activeSessionId`, keyboard → 422 `KEYBOARD_NOT_ALLOWED`, arcade toujours niveau 1. Écart assumé : `seedBase` secret jamais renvoyé (09-§4 couche 1).
       Faire : `POST sessions {exerciseCode(pilote),mode:ARCADE}` → `{sessionId,seedBase,startLevel:1|reprise}` (409 si active même exo/mode + proposition reprendre/abandonner) ; `POST sessions {exerciseCode,mode:TRAINING,level:1-15}` → `{blockIndex:0}` ; `POST sessions/:id/training-level {level}` (entre blocs uniquement, sinon 409 `BLOCK_IN_PROGRESS`).
       Règles : 1 active/exo/mode/user ; changement mode = nouvelle session.
       Acceptation : double création → 409 + `activeSessionId` ; training-level hors 1-15 → 400 ; changement mode converti jamais.
       Tests : conflits + reprise.
 
-- [ ] **BE-4.2 Distribution questions (sans réponses)**
+- [x] **BE-4.2 Distribution questions (sans réponses)**
+      Statut : Fait : jamais `answer`/`explanation` avant réponse ; `seed` exposé = empreinte opaque ; `answered[]` (avec bonne réponse) à la reprise ; niveau/bloc verrouillés (409 `LEVEL_LOCKED`/`BLOCK_LOCKED`).
       Faire : arcade `GET sessions/:id/questions?level=N` → `{mode,timeLimit(10/8/6/5),seed,lives,questions[3:{index,hash,prompt,options[4],asset}]}` ; training `?level&block` → `{indicative:true,blockIndex,seed,…}`. `hash=sha(seed+index+prompt)`. Jamais `answer`.
       Acceptation : même seed → mêmes 3 Q ; blocs successifs même niveau → Q différentes ; position bonne réponse uniformisée (anti-hasard) ; asset SHAPE_2D/TIME présent + aria-label.
       Tests : déterminisme + unicité + contrat.
 
-- [ ] **BE-4.3 Validation réponses + anti-macro pointeur**
+- [x] **BE-4.3 Validation réponses + anti-macro pointeur**
+      Statut : Fait : 422 `ANSWER_REJECTED` + `details.reason` (HASH_MISMATCH, INVALID_OPTION, LEVEL_MISMATCH, OUT_OF_ORDER, TIME_EXPIRED, QUESTIONS_NOT_SERVED) ; doublon → 409 `ALREADY_ANSWERED` (contrainte unique) ; chrono client ET heure serveur de distribution ; état recalculé via `scoreArcadeRun` (shared).
       Faire : `POST sessions/:id/answers {level,blockIndex?,index,questionHash,chosen,timeMs,inputMode:mouse|touch}` → vérifie hash + existence bloc ; arcade : `timeMs≤limite+1000` sinon 422, `inputMode=keyboard` → 422 `KEYBOARD_NOT_ALLOWED`, recalcule `points` formule 07 (base×mult+vitesse+série), met à jour streak/lives/score ; training : vérifie hash seul (temps stocké stats), `trainingPoints/5`, `tip` 1 ligne + `streakLocal`, jamais de vies.
       Acceptation : hash faux → 422 ; temps arcade dépassé → 422 ; keyboard → 422 ; double submit même index → 2e ignorée (idempotence) ; training temps long accepté.
       Tests : recalcul vs soumis, idempotence, inputMode.
 
-- [ ] **BE-4.4 Fin arcade (complete) / training (stop) / abandon**
+- [x] **BE-4.4 Fin arcade (complete) / training (stop) / abandon**
+      Statut : Fait : complete recalculé (écart → `SESSION_INVALID`), `underReview` si heuristiques, ranking seulement si non assisté/non suspect ; game over = fin de partie + XP ; stop/abandon.
       Faire : `POST sessions/:id/complete {assisted:false}` (arcade, 15 niveaux réussis requis sinon 409) → recalcule depuis Answers (rejet si écart), score+bonus 07, `xpGained=floor/10`, badges (BE-6.2), upsert Ranking (BE-5.1), `{score,correct/45,accuracy,timeSpent,xpGained,badges,ranking:{weekRank}}` ; `POST sessions/:id/stop` (training) → `{questions,accuracy,trainingScore,xpGained=min(/50,200/j/exo),badges training}` jamais ranking ; `POST sessions/:id/abandon` (arcade) → `{maxLevel,saved:true}` non classé.
       Acceptation : complete incomplet → 409 ; score trafiqué → invalidé + log ; stop training ne crée pas ranking ; assisted → hors Top (marqué).
       Tests : recalcul complet, caps XP, assisted.
 
 - [ ] **BE-4.5 Reprise + multi-device + offline**
+      Statut : Partiel : reprise `GET sessions/active` + questions/answered OK (vies conservées en arcade, choix anti-triche). Reste : `session:superseded` multi-device + file offline `offline:true`.
       Faire : `GET sessions/active` → session reprenable (arcade : même seed niveau, vies reset ; training : nouveau seed même niveau) ; conflit multi-device arcade → 409 + event `session:superseded` (WS si online) ; file offline acceptée (`offline:true`, Answers horodatées) + `PUT progress/sync` merge (BE-4.6).
       Acceptation : reprise après refresh conserve maxLevel/bloc ; 2 onglets arcade → 2e voit 409 + CTA reprendre/abandonner.
       Tests : reprise + conflit + offline resync avant dimanche ranking.
 
-- [ ] **BE-4.6 Sync sauvegarde idempotent**
+- [x] **BE-4.6 Sync sauvegarde idempotent**
+      Statut : Fait : `PUT progress/sync` v1 + migration v0, arcade = serveur, training max plafonné (+2000/sync), prefs par `updatedAt`, compteurs → badges CURIOUS/LISTENER, idempotent.
       Faire : `PUT progress/sync {clientProgress,clientPrefs,at}` → arcade scores : serveur gagne ; training compteurs/prefs : merge max/union par `updatedAt` ; réponse `{merged,conflicts:[…]}`. Version `ludo:v1` + migration.
       Acceptation : rejouer même payload → même état (idempotent) ; conflit arcade → serveur conservé + signalé ; training additionne sans double-compte (clé answer hash).
       Tests : idempotence + conflits + migration v0→v1.
 
 ## BE-EPIC-5 — Ranking arcade temps réel + anti-triche
 
-- [ ] **BE-5.1 Upsert ranking + Redis**
+- [x] **BE-5.1 Upsert ranking + Redis**
+      Statut : Fait : upsert meilleur hebdo (ordre total 09-§2) dans la transaction de complete + ZADD Redis préfixé (expire 35 j), reconstruction ZSET si incohérent.
       Faire : à chaque complete arcade éligible (`completed,assisted=false`) : upsert `(userId,exerciseId,weekStart lundi UTC)` meilleur score + `ZADD exercise:{code}:{week} (score×1e6−time)` + publish. Training/stopped/abandon n'écrivent jamais.
       Acceptation : 2 completes même semaine → meilleur conservé ; assisted → ignoré ; Redis/Postgres cohérents (job réconciliation).
       Tests : upsert + tri + semaine lundi UTC.
 
-- [ ] **BE-5.2 Lecture ranking (Top + moi + périodes + archive) (patch 16-P2)**
+- [x] **BE-5.2 Lecture ranking (Top + moi + périodes + archive) (patch 16-P2)**
+      Statut : Fait : week/month/all + archive `?weekStart`, curseur signé HMAC, `me` + `/me` ±3, privés exclus du Top (rang virtuel visible pour soi), repli Postgres si Redis HS. Non mesuré : p95 k6.
       Faire : `GET ranking/:code?period=week|month|all&limit≤100&cursor` → Top Redis hydrate Postgres (cache 5s) + `me{rank,score,delta}` ; `GET ranking/:code/me` → `around ±3` ; month = meilleur hebdo mois, all = bestScoreArcade ; **archive : `GET ranking/:code?weekStart=YYYY-MM-DD(lundi)` → Top figé N-1 (même tri/curseur, lecture seule)** ; Enfant `rankingPublic=false` → exclu Top public (visible perso + parent).
       Acceptation : curseur stable (score,time,userId) ; sans session → `me:null` + CTA ; archive N-1 identique au figé cron ; p95 <150ms.
       Tests : pagination + périodes + archive + exclusion enfant + perfs k6.
 
-- [ ] **BE-5.3 WebSocket ranking**
+- [x] **BE-5.3 WebSocket ranking**
+      Statut : Fait : namespace `/ranking` (auth accessToken), rooms, `ranking:update` throttle 1/s/room, `ranking:you-moved`, `session:celebrated` top 10 anti-spam. Non fait : test de charge 10k/room.
       Faire : namespace `/ranking` auth accessToken, rooms `exercise:CODE`, `ranking:subscribe/unsubscribe`, events `ranking:update` (throttle 1/s/room, ≤30KB), `you-moved`, `session:celebrated` (top10, anti-spam). Fallback polling 15s documenté front.
       Acceptation : complete → update <2s ; 10k/room sans dégradation (rooms shardées) ; disconnect/reconnect propre.
       Tests : charge + throttle + auth expirée.
 
-- [ ] **BE-5.4 Cron hebdo + archives + badges Top**
+- [x] **BE-5.4 Cron hebdo + archives + badges Top**
+      Statut : Fait : `finalizeWeek` idempotent (`RankingWeek` unique), rangs figés, badges Top regagnables ; job in-process (10 min) + purge DeletedPseudo.
       Faire : lundi 00:00 UTC : fige `rank` N-1 (archivé `?period` historique), crée semaine N, attribue badges Top100/10/#1 (BE-6.2), purge `DeletedPseudo>30j`, alertes. Idempotent + lock.
       Acceptation : double run même semaine → inchangé ; archive consultable ; badges Top attribués une fois.
       Tests : cron + idempotence + fuseau UTC.
 
 - [ ] **BE-5.5 Anti-triche + modération**
+      Statut : Partiel : couches 1-4 + `POST ranking/:code/report` (pseudo, 202, file `RankingReport`, 10/h). Reste : outil de revue/sanctions graduées, audit log 1 an.
       Faire : 5 couches 09-§4 (contrats, recalcul, heuristiques `moy<600ms & >95%` / `45/45<60s` / `>20 sessions/h`, rate+1 active, signalement 1 clic → revue <48h, sanctions graduées, jamais ban auto enfant : `Score en vérification`). `POST ranking/:code/report {userId,reason}` + audit log 1 an.
       Acceptation : bot simulé flaggé review (pas ban) ; score recalculé écart → session invalidée ; report abuse-rate-limited.
       Tests : heuristiques + sanctions + RGPD log.
 
 ## BE-EPIC-6 — Progress/stats/badges/XP/export
 
-- [ ] **BE-6.1 Progress + stats 2 volets**
+- [x] **BE-6.1 Progress + stats 2 volets**
+      Statut : Fait : `GET progress`, `GET progress/:code`, `GET stats` (+ `completedArcade`, `streakDays`, `badges`).
       Faire : agrégats `bestScoreArcade/bestAccuracy/maxLevelArcade/totalSessionsArcade + trainingQuestions/trainingAccuracy/levelsPracticed/lastPlayed/lastTrainingAt` ; `GET progress`, `GET progress/:code`, `GET stats {totals:{sessionsArcade,questionsTraining,xp,avgArcade,avgTraining},byExercise,lastSessions[50]}`.
       Acceptation : training n'écrase jamais best arcade ; stats distinguent 🛠️/🏆.
       Tests : agrégats + 50 dernières.
 
-- [ ] **BE-6.2 Badges 39 + déclencheurs**
+- [x] **BE-6.2 Badges 39 + déclencheurs**
+      Statut : Fait : 39 badges, attribution serveur aux réponses/fin/stop/sync/clôture hebdo, bonus XP ; heures Tôt/Tard évaluées en UTC.
       Faire : définitions 07-§5 (arcade Marathon/Perfection/pros, training Bosseur/Persévérant/Prêt, fun Tôt/Tard/Régulier, Top hebdo regagnables) + `GET badges` (earned/at) + attribution serveur vérifiée à complete/stop/cron.
       Pilote : seuls badges atteignables avec 6 exos testés (ex Calculateur Pro complet exige MUL/DIV → non attribuable en pilote : documenté `requires:[ADD,SUB,MUL,DIV]`).
       Acceptation : 1 badge 1 fois (sauf Top) ; Toast front via réponse ; conditions aux limites (45/45, série 10).
       Tests : chaque déclencheur + non-régression pilote.
 
-- [ ] **BE-6.3 XP + niveaux**
+- [x] **BE-6.3 XP + niveaux**
+      Statut : Fait : XP arcade/training (cap 200/j/exo via `TrainingXpDay`), niveau recalculé en SQL, anti-farm >500/h → XP 0 + log. Reste : paliers avatars/thèmes (front).
       Faire : arcade `floor(score/10)`, training `min(floor(/50),200/j/exo)` + `niveau=floor(sqrt(xp/100))+1`, paliers avatars/thèmes. Compteurs anti-farm (`>500 training/h` → XP 0 + log).
       Acceptation : exemple 12400→1240 XP ; cap training/j/exo ; farm écrêté sans ban.
       Tests : formules + caps.
 
-- [ ] **BE-6.4 Export + suppression**
+- [x] **BE-6.4 Export + suppression**
+      Statut : Fait : `GET export` (profil, identités sans sub/hash, devices, famille, sessions+réponses sans seed/hash, progress, badges, rankings, défis) ; parent → `?childId=` ; autre profil → 404.
       Faire : `GET export` JSON (profil, identities/providers, sessions, progress 2 volets, badges, devices, consentements) 1 clic ; `DELETE me` (BE-2.9) cascade + DeletedPseudo 30j + libération email/phone immédiate.
       Acceptation : export complet <5s ; delete → login impossible + ranking retiré ≤60s + pseudo réservé 30j.
       Tests : cascade + réserve + SLA.
 
 ## BE-EPIC-7 — Transverse prod (100% gratuit, quotas)
 
-- [ ] **BE-7.1 Validation + headers + CORS + rate limits**
+- [x] **BE-7.1 Validation + headers + CORS + rate limits**
+      Statut : Fait : zod strict + AJV `removeAdditional:false` (champ inconnu → 400), CSRF par en-tête `X-Ludoskul-CSRF: 1` sur refresh/logout (403 `CSRF_REQUIRED`), CORS credentials origine front, limites 08-§7 par utilisateur, erreurs Fastify en FR, logs sans query string.
       Faire : Zod toute entrée (pseudo, email, E.164, niveau 1-15, timeMs, inputMode), Helmet, CORS front seule, CSRF double-submit (delete/unlink), limits 08-§7 + OTP 08b (5/h/numéro-email, 20/h/IP, resend 60s).
       Acceptation : fuzz 400 propres FR ; CORS étrangère bloquée ; OTP brute-force bloquée.
       Tests : validation + limits + headers.
