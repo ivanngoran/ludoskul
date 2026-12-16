@@ -65,17 +65,20 @@ describe('BE-1.2 Fastify app + santé + config (10-§2)', () => {
         await app.close();
     });
 
-    it('GET /api/config/flags public (BE-7.4 patch P3)', async () => {
+    it('GET /api/config/flags public (BE-7.4 patch P3) — catalogue complet actif', async () => {
         const app = await buildApp();
         const res = await app.inject({ method: 'GET', url: '/api/config/flags' });
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({
-            pilote6: true,
+            pilote6: false,
+            allExercises: true,
+            subjects: ['MATHS', 'FRANCAIS', 'SCIENCES', 'HISTGEO', 'ANGLAIS'],
             providers: { google: true, apple: true, email: true, phone: true, guest: true },
             tts: true,
             ranking: true,
             maintenance: false,
         });
+        expect(res.headers['cache-control']).toContain('max-age=60');
         await app.close();
     });
 
@@ -126,24 +129,61 @@ describe('BE-1.2 Fastify app + santé + config (10-§2)', () => {
         }
     });
 
-    it('inputMode=keyboard → 422 KEYBOARD_NOT_ALLOWED (10-§1 pointeur-seul)', async () => {
+    it('sessions : sans Bearer → 401 ; inputMode=keyboard → 422 KEYBOARD_NOT_ALLOWED (10-§1 pointeur-seul)', async () => {
         const app = await buildApp();
-        const created = await app.inject({
-            method: 'POST',
-            url: '/api/sessions',
-            payload: { exerciseCode: 'ADD', mode: 'ARCADE' },
-        });
-        expect(created.statusCode).toBe(201);
-        const sessionId = created.json().sessionId as string;
-        const questions = await app.inject({ method: 'GET', url: `/api/sessions/${sessionId}/questions?level=1` });
-        const first = questions.json().questions[0] as { hash: string; options: string[] };
+        const anon = await app.inject({ method: 'POST', url: '/api/sessions', payload: { exerciseCode: 'ADD', mode: 'ARCADE', inputMode: 'mouse' } });
+        expect(anon.statusCode).toBe(401);
+        expect(anon.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } });
+        if (process.env.DATABASE_URL) {
+            process.env.JWT_SECRET ??= 'test-jwt-secret-32-chars-minimum-xxxx';
+            process.env.JWT_REFRESH_SECRET ??= 'test-refresh-secret-32-chars-min-xxxx';
+            const guest = await app.inject({ method: 'POST', url: '/api/auth/guest', payload: { pseudo: `Kb_${Date.now().toString(36).slice(-6)}` } });
+            const token = guest.json().accessToken as string;
+            const res = await app.inject({
+                method: 'POST',
+                url: '/api/sessions',
+                headers: { authorization: `Bearer ${token}` },
+                payload: { exerciseCode: 'ADD', mode: 'ARCADE', inputMode: 'keyboard' },
+            });
+            expect(res.statusCode).toBe(422);
+            expect(res.json()).toMatchObject({ error: { code: 'KEYBOARD_NOT_ALLOWED' } });
+            const { getPrisma } = await import('./modules/auth/db.js');
+            await getPrisma().user.delete({ where: { id: guest.json().user.id as string } });
+        }
+        await app.close();
+    });
+
+    it('champ inconnu → 400 VALIDATION_ERROR (pas de suppression silencieuse) ; 404 FR', async () => {
+        const app = await buildApp();
         const res = await app.inject({
             method: 'POST',
-            url: `/api/sessions/${sessionId}/answers`,
-            payload: { level: 1, index: 0, questionHash: first.hash, chosen: first.options[0], timeMs: 1000, inputMode: 'keyboard' },
+            url: '/api/sessions',
+            payload: { exerciseCode: 'ADD', mode: 'ARCADE', inputMode: 'mouse', admin: true },
         });
-        expect(res.statusCode).toBe(422);
-        expect(res.json()).toMatchObject({ error: { code: 'KEYBOARD_NOT_ALLOWED' } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json()).toEqual({ error: { code: 'VALIDATION_ERROR', message: 'Requête invalide' } });
+        const missing = await app.inject({ method: 'GET', url: '/api/nope' });
+        expect(missing.statusCode).toBe(404);
+        expect(missing.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'Ressource introuvable' } });
+        const badJson = await app.inject({ method: 'POST', url: '/api/sessions', headers: { 'content-type': 'application/json' }, payload: '{oops' });
+        expect(badJson.statusCode).toBe(400);
+        expect(badJson.json().error.code).toBe('VALIDATION_ERROR');
+        await app.close();
+    });
+
+    it('CORS : origine front autorisée avec credentials + en-tête CSRF au preflight', async () => {
+        const app = await buildApp();
+        const { config } = await import('./config.js');
+        const origin = config.corsOrigins[0] ?? '';
+        const res = await app.inject({
+            method: 'OPTIONS',
+            url: '/api/auth/refresh',
+            headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'x-ludoskul-csrf,content-type' },
+        });
+        expect(res.statusCode).toBe(204);
+        expect(res.headers['access-control-allow-origin']).toBe(origin);
+        expect(res.headers['access-control-allow-credentials']).toBe('true');
+        expect(String(res.headers['access-control-allow-headers']).toLowerCase()).toContain('x-ludoskul-csrf');
         await app.close();
     });
 

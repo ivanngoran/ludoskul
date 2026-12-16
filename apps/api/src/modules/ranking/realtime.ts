@@ -118,10 +118,9 @@ export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, cor
         async close() {
             for (const t of pending.values()) clearTimeout(t);
             pending.clear();
-            nsp.disconnectSockets(true);
-            await new Promise<void>((resolve) => {
-                io.close(() => resolve());
-            }).catch(() => undefined);
+            // Ne ferme pas le serveur HTTP (géré par Fastify) : coupe seulement les clients temps réel.
+            io.disconnectSockets(true);
+            io.engine.close();
         },
     };
 }

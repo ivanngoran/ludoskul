@@ -297,13 +297,6 @@ model AuthRefresh {
   @@index([deviceId])
 }
 
-model DeletedPseudo {
-  id        String   @id @default(cuid())
-  pseudo    String   @unique
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-}
-
 /// Défi du jour (récréatif) : 1 bonus XP par user et par jour UTC.
 model DailyReward {
   id           String   @id @default(cuid())
@@ -353,4 +346,11 @@ model RankingWeek {
   id          String   @id @default(cuid())
   weekStart   DateTime @unique
   finalizedAt DateTime @default(now())
+}
+
+model DeletedPseudo {
+  id        String   @id @default(cuid())
+  pseudo    String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }

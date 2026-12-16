@@ -41,3 +41,27 @@ export async function userRateKey(req: FastifyRequest): Promise<string> {
 export function rateLimitEnabled(): boolean {
     return !(process.env.NODE_ENV === 'test' && !process.env.RATE_LIMIT_MAX);
 }
+
+/**
+ * Limite par route (08-§7) indexée par utilisateur (Bearer) sinon IP. Le hook `preHandler`
+ * donne accès au corps (limite différente arcade/training). Désactivée en test sauf `RATE_LIMIT_MAX`
+ * (qui plafonne alors aussi ces limites).
+ */
+export function userRateLimit(
+    max: number | ((key: string) => number),
+    timeWindow: string,
+    scope: (req: FastifyRequest) => string | Promise<string> = () => '',
+): { rateLimit: { max: (req: FastifyRequest, key: string) => number; timeWindow: string; hook: 'preHandler'; keyGenerator: (req: FastifyRequest) => Promise<string> } } {
+    const cap = (n: number): number => {
+        const env = Number(process.env.RATE_LIMIT_MAX);
+        return Number.isFinite(env) && env > 0 ? Math.min(env, n) : n;
+    };
+    return {
+        rateLimit: {
+            max: (_req, key) => cap(typeof max === 'number' ? max : max(key)),
+            timeWindow,
+            hook: 'preHandler',
+            keyGenerator: async (req) => `${await userRateKey(req)}|${await scope(req)}`,
+        },
+    };
+}

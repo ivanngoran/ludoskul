@@ -196,6 +196,8 @@ export const completeResponseSchema = z.object({
     xpGained: z.number().int(),
     playerLevel: z.number().int(),
     badges: z.array(z.string()),
+    /** Partie signalée par les heuristiques anti-triche 09-§4 : hors classement le temps d'une vérification. */
+    underReview: z.boolean(),
     ranking: rankingSummarySchema.nullable(),
 });
 
