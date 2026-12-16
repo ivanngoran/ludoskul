@@ -1,4 +1,6 @@
 export default {
-  autoprefixer: {},
-  tailwindcss: {},
+    plugins: {
+        tailwindcss: {},
+        autoprefixer: {},
+    },
 };
