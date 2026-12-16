@@ -6,6 +6,8 @@ import { conjItems } from './francais/conj.js';
 import { gramItems } from './francais/gram.js';
 import { homoItems } from './francais/homo.js';
 import { vocabItems } from './francais/vocab.js';
+import { animalItems } from './sciences/animal.js';
+import { bodyItems } from './sciences/body.js';
 
 /** Banques de questions par exercice (chargées à la première utilisation). */
 export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item[]>> = {
@@ -15,6 +17,8 @@ export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item
     VOCAB: vocabItems,
     ACCORD: accordItems,
     ALPHA: alphaItems,
+    ANIMAL: animalItems,
+    BODY: bodyItems,
 };
 
 /** Générateurs des matières ajoutées (français, sciences, histoire-géo, anglais). */
