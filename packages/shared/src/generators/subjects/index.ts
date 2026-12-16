@@ -1,7 +1,26 @@
 import type { ExerciseHelp, GeneratorFn, SubjectExtraCode } from '../../types/index.js';
+import { bankGenerator, type Item } from './bank.js';
+import { accordItems } from './francais/accord.js';
+import { alphaItems } from './francais/alpha.js';
+import { conjItems } from './francais/conj.js';
+import { gramItems } from './francais/gram.js';
+import { homoItems } from './francais/homo.js';
+import { vocabItems } from './francais/vocab.js';
+
+/** Banques de questions par exercice (chargées à la première utilisation). */
+export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item[]>> = {
+    CONJ: conjItems,
+    HOMO: homoItems,
+    GRAM: gramItems,
+    VOCAB: vocabItems,
+    ACCORD: accordItems,
+    ALPHA: alphaItems,
+};
 
 /** Générateurs des matières ajoutées (français, sciences, histoire-géo, anglais). */
-export const SUBJECT_GENERATORS: Partial<Record<SubjectExtraCode, GeneratorFn>> = {};
+export const SUBJECT_GENERATORS: Partial<Record<SubjectExtraCode, GeneratorFn>> = Object.fromEntries(
+    Object.entries(SUBJECT_BANKS).map(([code, load]) => [code, bankGenerator(load)]),
+);
 
 /** Aides hors chrono des matières ajoutées. */
 export const SUBJECT_HELP: Partial<Record<SubjectExtraCode, ExerciseHelp>> = {};
