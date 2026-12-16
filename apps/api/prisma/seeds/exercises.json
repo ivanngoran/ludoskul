@@ -2,313 +2,749 @@
   {
     "code": "ADD",
     "name": "Addition Rapide",
+    "description": "Additionne vite et bien, des petits nombres aux centaines.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "plus",
     "color": "#ec6f1a",
     "order": 1,
     "isActive": true,
-    "description": "Additions a + b, 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Additionne les deux nombres." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "SUB",
     "name": "Soustraction Rapide",
+    "description": "Retire, compte à rebours et deviens imbattable.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "minus",
     "color": "#ec6f1a",
     "order": 2,
     "isActive": true,
-    "description": "Soustractions a - b (a ≥ b), 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Soustrais, le résultat est toujours positif." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "MUL",
     "name": "Multiplication Rapide",
+    "description": "Multiplie de plus en plus grand.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "x",
     "color": "#ec6f1a",
     "order": 3,
-    "isActive": false,
-    "description": "Multiplications a × b, 15 niveaux (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Multiplie les deux nombres." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "DIV",
     "name": "Division Rapide",
+    "description": "Partage en parts égales, sans reste.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "divide",
     "color": "#ec6f1a",
     "order": 4,
-    "isActive": false,
-    "description": "Divisions exactes a ÷ b, 15 niveaux (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Divise, le résultat tombe toujours juste." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "MIX",
     "name": "Calcul Mental Mixte",
+    "description": "Les 4 opérations mélangées : reste concentré !",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "shuffle",
     "color": "#ec6f1a",
     "order": 5,
-    "isActive": false,
-    "description": "Mix ADD/SUB/MUL/DIV, 15 niveaux (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Regarde le picto : ➕ ➖ ✖️ ➗." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "TAB",
     "name": "Tables de Multiplication",
+    "description": "Récite tes tables plus vite que ton ombre.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "table",
     "color": "#ec6f1a",
     "order": 6,
     "isActive": true,
-    "description": "Tables 2 à 13, 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Récite ta table, puis réponds." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "COMP10",
     "name": "Compléments",
+    "description": "Combien manque-t-il pour faire 10, 100 ou 1000 ?",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "target",
     "color": "#ec6f1a",
     "order": 7,
-    "isActive": false,
-    "description": "Compléments à 10/100/1000 (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Combien manque-t-il pour arriver au total ?" }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "DOUBLE",
     "name": "Doubles et Moitiés",
+    "description": "Double, moitié, triple : les réflexes du calcul.",
     "category": "CALCUL",
+    "subject": "MATHS",
     "icon": "copy",
     "color": "#ec6f1a",
     "order": 8,
-    "isActive": false,
-    "description": "Doubles, moitiés, triples (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Double = ×2, moitié = ÷2." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "CMP",
     "name": "Comparaison",
+    "description": "Plus grand, plus petit, égal ? À toi de trancher.",
     "category": "NOMBRES",
+    "subject": "MATHS",
     "icon": "scale",
     "color": "#8b5cf6",
     "order": 9,
-    "isActive": false,
-    "description": "Comparer, ordonner, encadrer (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Compare les nombres." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "FRAC",
     "name": "Fractions Simples",
+    "description": "Des parts de gâteau aux fractions égales.",
     "category": "NOMBRES",
+    "subject": "MATHS",
     "icon": "pie",
     "color": "#8b5cf6",
     "order": 10,
-    "isActive": false,
-    "description": "Fractions avec visuels (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Compte les parts coloriées." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "DECI",
     "name": "Nombres Décimaux",
+    "description": "La virgule n’aura plus de secret pour toi.",
     "category": "NOMBRES",
+    "subject": "MATHS",
     "icon": "decimal",
     "color": "#8b5cf6",
     "order": 11,
-    "isActive": false,
-    "description": "Décimaux à virgule (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Attention à la virgule." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "POURC",
     "name": "Pourcentages",
+    "description": "Moitié, quart, 10 % : calcule les réductions.",
     "category": "NOMBRES",
+    "subject": "MATHS",
     "icon": "percent",
     "color": "#8b5cf6",
     "order": 12,
-    "isActive": false,
-    "description": "Pourcentages simples (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "50% = la moitié." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "TIME",
     "name": "Heures et Durées",
+    "description": "Lis l’horloge et calcule les durées.",
     "category": "MESURES",
+    "subject": "MATHS",
     "icon": "clock",
-    "color": "#22c55e",
+    "color": "#16a34a",
     "order": 13,
     "isActive": true,
-    "description": "Horloges et durées, 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Lis l'horloge : heures puis minutes." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "MES",
     "name": "Longueurs et Masses",
+    "description": "Mètres, grammes, litres : convertis sans te tromper.",
     "category": "MESURES",
+    "subject": "MATHS",
     "icon": "ruler",
-    "color": "#22c55e",
+    "color": "#16a34a",
     "order": 14,
-    "isActive": false,
-    "description": "Conversions mm/cm/m/km/g/kg (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "1m = 100cm, 1kg = 1000g." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "MONEY",
-    "name": "Monnaie Euro",
+    "name": "Monnaie",
+    "description": "Compte les pièces et rends la monnaie.",
     "category": "MESURES",
+    "subject": "MATHS",
     "icon": "coins",
-    "color": "#22c55e",
+    "color": "#16a34a",
     "order": 15,
-    "isActive": false,
-    "description": "Totaux et rendus en euros (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "1€ = 100 centimes." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "SHAPE_2D",
     "name": "Formes Planes",
+    "description": "Reconnais carrés, losanges, hexagones…",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "shapes",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 16,
     "isActive": true,
-    "description": "Reconnaître les formes planes, 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Sélectionne la forme demandée." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "SHAPE_3D",
     "name": "Solides",
+    "description": "Cubes, cylindres, pyramides : repère les solides.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "cube",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 17,
-    "isActive": false,
-    "description": "Reconnaître les solides (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Cube, sphère, cylindre…" }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "PROP",
     "name": "Propriétés",
+    "description": "Côtés, sommets, faces : compte comme un géomètre.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "list",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 18,
-    "isActive": false,
-    "description": "Côtés, sommets, faces (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Compte côtés, sommets ou faces." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "SYM",
     "name": "Symétrie",
+    "description": "Trouve les axes qui coupent une figure en deux.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "symmetry",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 19,
-    "isActive": false,
-    "description": "Axes de symétrie (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Plié en 2 pareils ?" }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "PERIM",
     "name": "Périmètres",
+    "description": "Fais le tour des figures et additionne.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "perimeter",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 20,
-    "isActive": false,
-    "description": "Périmètres entiers en cm (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Tour de la figure, en cm." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "AREA",
     "name": "Aires",
+    "description": "Compte les carreaux et calcule les surfaces.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "area",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 21,
-    "isActive": false,
-    "description": "Aires entières en cm² (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Surface de la figure, en cm²." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "ANGLE",
     "name": "Angles",
+    "description": "Droit, aigu ou obtus ? Mesure à l’œil.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "angle",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 22,
-    "isActive": false,
-    "description": "Droit, aigu, obtus (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Droit = coin carré." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "VOL",
     "name": "Volumes",
+    "description": "Compte les cubes des empilements.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "box",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 23,
-    "isActive": false,
-    "description": "Comptage de cubes (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Compte les cubes, même cachés." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "REP",
     "name": "Repérage",
+    "description": "Chasse au trésor sur le quadrillage.",
     "category": "GEOMETRIE",
+    "subject": "MATHS",
     "icon": "grid",
-    "color": "#3b82f6",
+    "color": "#2563eb",
     "order": 24,
-    "isActive": false,
-    "description": "Quadrillage cases/nœuds (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Colonne lettre + ligne chiffre." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
   },
   {
     "code": "SUITE",
     "name": "Suites Logiques",
+    "description": "Trouve la règle et devine la suite.",
     "category": "LOGIQUE",
+    "subject": "MATHS",
     "icon": "puzzle",
-    "color": "#ec4899",
+    "color": "#db2777",
     "order": 25,
     "isActive": true,
-    "description": "Suites nombres et motifs, 15 niveaux",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Trouve la logique, puis la suite." }
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": true
+    }
   },
   {
     "code": "PROB",
     "name": "Petits Problèmes",
+    "description": "Lis, réfléchis, calcule : résous l’énigme.",
     "category": "LOGIQUE",
+    "subject": "MATHS",
     "icon": "bulb",
-    "color": "#ec4899",
+    "color": "#db2777",
     "order": 26,
-    "isActive": false,
-    "description": "Énoncés 1-2 opérations (v1.1)",
-    "config": { "levels": 15, "questionsPerLevel": 3 },
-    "help": { "fr": "Lis bien, une seule question." }
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "MATHS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "CONJ",
+    "name": "Conjugaison",
+    "description": "Présent, futur, imparfait, passé composé : conjugue !",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "conj",
+    "color": "#dc2626",
+    "order": 27,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "HOMO",
+    "name": "Homophones",
+    "description": "a ou à ? et ou est ? Ne tombe plus dans le piège.",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "homo",
+    "color": "#dc2626",
+    "order": 28,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "GRAM",
+    "name": "Grammaire",
+    "description": "Nom, verbe, adjectif : trouve la nature des mots.",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "gram",
+    "color": "#dc2626",
+    "order": 29,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "VOCAB",
+    "name": "Vocabulaire",
+    "description": "Synonymes, contraires et familles de mots.",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "book",
+    "color": "#dc2626",
+    "order": 30,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "ACCORD",
+    "name": "Accords",
+    "description": "Pluriel, féminin, accord du verbe : écris juste.",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "accord",
+    "color": "#dc2626",
+    "order": 31,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "ALPHA",
+    "name": "Lettres et Sons",
+    "description": "Alphabet, syllabes et ordre alphabétique.",
+    "category": "FRANCAIS",
+    "subject": "FRANCAIS",
+    "icon": "abc",
+    "color": "#dc2626",
+    "order": 32,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "FRANCAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "ANIMAL",
+    "name": "Le Monde Animal",
+    "description": "Mammifères, oiseaux, insectes : qui mange quoi ?",
+    "category": "SCIENCES",
+    "subject": "SCIENCES",
+    "icon": "paw",
+    "color": "#0d9488",
+    "order": 33,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "SCIENCES",
+      "pilot": false
+    }
+  },
+  {
+    "code": "BODY",
+    "name": "Le Corps Humain",
+    "description": "Organes, os, sens et santé.",
+    "category": "SCIENCES",
+    "subject": "SCIENCES",
+    "icon": "heart",
+    "color": "#0d9488",
+    "order": 34,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "SCIENCES",
+      "pilot": false
+    }
+  },
+  {
+    "code": "SPACE",
+    "name": "L’Espace",
+    "description": "Planètes, Soleil et étoiles : en route !",
+    "category": "SCIENCES",
+    "subject": "SCIENCES",
+    "icon": "rocket",
+    "color": "#0d9488",
+    "order": 35,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "SCIENCES",
+      "pilot": false
+    }
+  },
+  {
+    "code": "MATTER",
+    "name": "Matière et Énergie",
+    "description": "Solide, liquide, gaz, électricité.",
+    "category": "SCIENCES",
+    "subject": "SCIENCES",
+    "icon": "flask",
+    "color": "#0d9488",
+    "order": 36,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "SCIENCES",
+      "pilot": false
+    }
+  },
+  {
+    "code": "PLANT",
+    "name": "Plantes et Nature",
+    "description": "Graines, saisons et écosystèmes.",
+    "category": "SCIENCES",
+    "subject": "SCIENCES",
+    "icon": "leaf",
+    "color": "#0d9488",
+    "order": 37,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "SCIENCES",
+      "pilot": false
+    }
+  },
+  {
+    "code": "CAPITAL",
+    "name": "Pays et Capitales",
+    "description": "De l’Afrique au monde entier : trouve la capitale.",
+    "category": "HISTGEO",
+    "subject": "HISTGEO",
+    "icon": "flag",
+    "color": "#ca8a04",
+    "order": 38,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "HISTGEO",
+      "pilot": false
+    }
+  },
+  {
+    "code": "WORLD",
+    "name": "Géographie du Monde",
+    "description": "Continents, océans, fleuves et montagnes.",
+    "category": "HISTGEO",
+    "subject": "HISTGEO",
+    "icon": "globe",
+    "color": "#ca8a04",
+    "order": 39,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "HISTGEO",
+      "pilot": false
+    }
+  },
+  {
+    "code": "HIST",
+    "name": "Histoire",
+    "description": "Grandes inventions, époques et personnages.",
+    "category": "HISTGEO",
+    "subject": "HISTGEO",
+    "icon": "scroll",
+    "color": "#ca8a04",
+    "order": 40,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "HISTGEO",
+      "pilot": false
+    }
+  },
+  {
+    "code": "CIVIC",
+    "name": "Vivre Ensemble",
+    "description": "Citoyenneté, règles, environnement et sécurité.",
+    "category": "HISTGEO",
+    "subject": "HISTGEO",
+    "icon": "people",
+    "color": "#ca8a04",
+    "order": 41,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "HISTGEO",
+      "pilot": false
+    }
+  },
+  {
+    "code": "EN_WORDS",
+    "name": "English Words",
+    "description": "Animaux, fruits, objets : apprends les mots anglais.",
+    "category": "ANGLAIS",
+    "subject": "ANGLAIS",
+    "icon": "chat",
+    "color": "#4f46e5",
+    "order": 42,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "ANGLAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "EN_BASICS",
+    "name": "English Basics",
+    "description": "Nombres, couleurs, jours et mois en anglais.",
+    "category": "ANGLAIS",
+    "subject": "ANGLAIS",
+    "icon": "numbers",
+    "color": "#4f46e5",
+    "order": 43,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "ANGLAIS",
+      "pilot": false
+    }
+  },
+  {
+    "code": "EN_PHRASE",
+    "name": "English Sentences",
+    "description": "Petites phrases, questions et verbes.",
+    "category": "ANGLAIS",
+    "subject": "ANGLAIS",
+    "icon": "quote",
+    "color": "#4f46e5",
+    "order": 44,
+    "isActive": true,
+    "config": {
+      "levels": 15,
+      "questionsPerLevel": 3,
+      "subject": "ANGLAIS",
+      "pilot": false
+    }
   }
 ]

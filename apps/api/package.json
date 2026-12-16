@@ -17,7 +17,8 @@
     "openapi:gen": "tsx src/openapi-gen.ts",
     "openapi:check": "tsx src/openapi-check.ts",
     "prisma:validate": "prisma validate",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:seed:export": "tsx prisma/export-catalog.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.3",
