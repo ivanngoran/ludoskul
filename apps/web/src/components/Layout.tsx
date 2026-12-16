@@ -25,7 +25,7 @@ export function GuestBanner() {
             <p className="font-bold">
                 <span aria-hidden="true">☁️❌</span> Non sauvegardé{localGuest ? ' (mode local)' : ''} : crée un compte pour garder ta progression.
             </p>
-            <Link to="/save" className="inline-flex min-h-[44px] items-center rounded-xl border-2 border-primary bg-primary px-4 font-extrabold text-primary-ink">
+            <Link to="/save" className="inline-flex min-h-[48px] items-center rounded-xl border-2 border-primary bg-primary px-4 font-extrabold text-primary-ink">
                 Sauvegarder
             </Link>
         </div>
