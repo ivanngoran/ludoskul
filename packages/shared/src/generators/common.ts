@@ -98,3 +98,46 @@ export function numericDistractors(answer: number, extra: number[] = []): string
     for (let i = 4; out.length < 8; i++) push(answer + i);
     return out.filter((n) => n >= 0 && n !== answer).map(String);
 }
+
+/**
+ * Distracteurs numériques « proches » (06-§4) tirés au hasard seedé, pour que la bonne réponse ne soit pas
+ * toujours au milieu des voisins. `extra` = erreurs typiques (prioritaires, 1 ou 2 retenues au hasard),
+ * puis voisins ±1/±2/±3 (× `step`) et ±10 (× `step`) si la réponse dépasse 20 pas. Jamais < `min` (défaut 0),
+ * jamais égal à la réponse, sans doublon. Renvoie des nombres (en unités entières : centimes, dixièmes…).
+ */
+export function nearDistractors(
+    rng: () => number,
+    answer: number,
+    opts: { extra?: number[]; step?: number; min?: number; max?: number; offsets?: number[] } = {},
+): number[] {
+    const step = opts.step ?? 1;
+    const min = opts.min ?? 0;
+    const max = opts.max ?? Number.POSITIVE_INFINITY;
+    const out: number[] = [];
+    const ok = (n: number) => Number.isFinite(n) && Number.isInteger(n) && n >= min && n <= max && n !== answer && !out.includes(n);
+    const extras = shuffle(rng, (opts.extra ?? []).filter((n) => Number.isFinite(n) && Number.isInteger(n) && n !== answer));
+    const keepExtras = extras.length === 0 ? 0 : 1 + Math.floor(rng() * Math.min(2, extras.length));
+    for (const n of extras.slice(0, keepExtras)) if (ok(n)) out.push(n);
+    const base = opts.offsets ?? [1, 2, 3, -1, -2, -3, ...(answer >= 20 * step ? [10, -10] : [])];
+    for (const o of shuffle(rng, base)) {
+        const n = answer + o * step;
+        if (ok(n)) out.push(n);
+    }
+    for (const n of extras.slice(keepExtras)) if (ok(n)) out.push(n);
+    for (let i = 4; out.length < 6 && i < 200; i++) {
+        if (ok(answer + i * step)) out.push(answer + i * step);
+        else if (ok(answer - i * step)) out.push(answer - i * step);
+    }
+    return out;
+}
+
+/** Vrai si `answer` apparaît comme « mot » ou nombre entier dans `prompt` (fuite de la réponse dans l'énoncé). */
+export function promptLeaks(prompt: string, answer: string): boolean {
+    const norm = (s: string) => s.replace(/(\d)[\u00A0\u202F ](?=\d{3}\b)/g, '$1').replace(/[\u00A0\u202F]/g, ' ');
+    const p = norm(prompt);
+    const a = norm(answer).trim();
+    if (a === '') return false;
+    const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(^|[^\\p{L}\\p{N},/])${esc}($|[^\\p{L}\\p{N},/]|,(?!\\d))`, 'u');
+    return re.test(p);
+}

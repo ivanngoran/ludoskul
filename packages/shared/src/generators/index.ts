@@ -22,3 +22,4 @@ export function helpFor(code: ExerciseCode): ExerciseHelp | null {
 }
 
 export { buildQuestion, generateUnique, numericDistractors, sample } from './common.js';
+export { SHAPE_2D_IDS, SHAPE_3D_IDS, SYMMETRY_FIGURE_IDS } from './math/index.js';
