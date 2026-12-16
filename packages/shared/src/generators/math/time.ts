@@ -1,11 +1,11 @@
-import type { GeneratedQuestion } from '../types/index.js';
-import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from './rng.js';
+import type { GeneratedQuestion, QuestionAsset } from '../../types/index.js';
+import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from '../rng.js';
 
 function fmt(h: number, m: number): string {
     return `${h}h${m.toString().padStart(2, '0')}`;
 }
 
-function buildTime(seed: string, index: number, prompt: string, answer: string, asset: string | null): GeneratedQuestion {
+function buildTime(seed: string, index: number, prompt: string, answer: string, asset: QuestionAsset | null): GeneratedQuestion {
     const rng = rngFromSeed(`${seed}:${index}`);
     const options = uniqueOptions(answer, [
         shiftMinutes(answer, 30),
@@ -18,7 +18,7 @@ function buildTime(seed: string, index: number, prompt: string, answer: string, 
     while (options.length < 4) options.push(shiftMinutes(answer, options.length * 7 + 5));
     return {
         index,
-        hash: questionHash(seed, index, prompt),
+        hash: questionHash(seed, index, `${prompt}:${answer}`),
         prompt,
         options: shuffle(rng, options.slice(0, 4)),
         asset,
@@ -62,10 +62,10 @@ export function generateTime(level: number, seed: string): GeneratedQuestion[] {
             m = randInt(rng, 0, 59);
         }
         const answer = fmt(h, m);
-        const prompt = `Quelle heure est-il ? (${answer})`;
-        if (seen.has(prompt)) continue;
-        seen.add(prompt);
-        out.push(buildTime(seed, out.length, prompt, answer, `clock:${h}:${m}`));
+        const prompt = 'Quelle heure indique l’horloge ?';
+        if (seen.has(answer)) continue;
+        seen.add(answer);
+        out.push(buildTime(seed, out.length, prompt, answer, { type: 'clock', h, m }));
     }
     return out;
 }

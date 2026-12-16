@@ -1,5 +1,5 @@
-import type { GeneratedQuestion } from '../types/index.js';
-import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from './rng.js';
+import type { GeneratedQuestion } from '../../types/index.js';
+import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from '../rng.js';
 
 function buildSuite(seed: string, index: number, prompt: string, answer: number): GeneratedQuestion {
     const rng = rngFromSeed(`${seed}:${index}`);

@@ -1,5 +1,5 @@
-import type { GeneratedQuestion } from '../types/index.js';
-import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from './rng.js';
+import type { GeneratedQuestion } from '../../types/index.js';
+import { questionHash, randInt, rngFromSeed, shuffle, uniqueOptions } from '../rng.js';
 
 const ADD_RANGES: Array<[number, number, number, number]> = [
     [1, 5, 1, 5],

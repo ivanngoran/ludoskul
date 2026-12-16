@@ -45,7 +45,7 @@ export async function issueSession(
 
 export async function requireUserId(req: FastifyRequest, reply: FastifyReply): Promise<string | null> {
     const header = req.headers.authorization;
-    if (!header?.startsWith('****** ')) {
+    if (!header?.startsWith('Bearer ')) {
         await reply.status(401).send(errorBody('UNAUTHORIZED', 'Connecte-toi pour continuer'));
         return null;
     }

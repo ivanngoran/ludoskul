@@ -60,13 +60,13 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
         const id = verify.json().user.id as string;
         userIds.push(id);
         const token = verify.json().accessToken as string;
-        const list = await app.inject({ method: 'GET', url: '/api/auth/identities', headers: { authorization: `****** ${token}` } });
+        const list = await app.inject({ method: 'GET', url: '/api/auth/identities', headers: { authorization: `Bearer ${token}` } });
         expect(list.statusCode).toBe(200);
         expect(list.json().identities.map((i: { provider: string }) => i.provider)).toContain('email');
         const unlink = await app.inject({
             method: 'DELETE',
             url: '/api/auth/identities/email',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
         });
         expect(unlink.statusCode).toBe(409);
         expect(unlink.json()).toMatchObject({ error: { code: 'LAST_AUTH_METHOD' } });
@@ -82,14 +82,14 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
         const link = await app.inject({
             method: 'POST',
             url: '/api/auth/oauth/google/link',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { code: 'google-unlink-1' },
         });
         void link;
         const unlink = await app.inject({
             method: 'DELETE',
             url: '/api/auth/identities/google',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
         });
         expect([204, 404]).toContain(unlink.statusCode);
     });

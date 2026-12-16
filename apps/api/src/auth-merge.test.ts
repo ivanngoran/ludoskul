@@ -71,7 +71,7 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
         const confirm = await app.inject({
             method: 'POST',
             url: '/api/auth/merge/confirm',
-            headers: { authorization: `****** ${tokenB}` },
+            headers: { authorization: `Bearer ${tokenB}` },
             payload: { targetEmail: email, proof: { type: 'otp', code: codeRes2.json().debug.code } },
         });
         expect(confirm.statusCode).toBe(200);
@@ -95,7 +95,7 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
         const res = await app.inject({
             method: 'POST',
             url: '/api/auth/merge/confirm',
-            headers: { authorization: `****** ${reg.json().accessToken}` },
+            headers: { authorization: `Bearer ${reg.json().accessToken}` },
             payload: { targetEmail: email, proof: { type: 'otp', code: '000000' } },
         });
         expect(res.statusCode).toBe(422);
@@ -114,12 +114,12 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
         const created = await app.inject({
             method: 'POST',
             url: '/api/family/children',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { pseudo: `DcK_${Date.now().toString(36).slice(-5)}`, birthYear: 2017 },
         });
         const childId = created.json().child.id as string;
         const childPseudo = created.json().child.pseudo as string;
-        const deleted = await app.inject({ method: 'DELETE', url: `/api/family/children/${childId}`, headers: { authorization: `****** ${token}` } });
+        const deleted = await app.inject({ method: 'DELETE', url: `/api/family/children/${childId}`, headers: { authorization: `Bearer ${token}` } });
         expect(deleted.statusCode).toBe(204);
         expect(await prisma.user.findUnique({ where: { id: childId } })).toBeNull();
         expect(await prisma.deletedPseudo.findUnique({ where: { pseudo: childPseudo } })).toBeDefined();

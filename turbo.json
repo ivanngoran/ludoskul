@@ -1,40 +1,62 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "ui": "tui",
+  "ui": "stream",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "storybook-static/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "storybook-static/**"
+      ]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "test:e2e": {
-      "dependsOn": ["build"]
+      "dependsOn": [
+        "build"
+      ]
     },
     "openapi:gen": {
-      "outputs": ["openapi.json"]
+      "outputs": [
+        "openapi.json"
+      ]
     },
     "openapi:check": {
-      "dependsOn": ["openapi:gen"]
+      "dependsOn": [
+        "openapi:gen"
+      ]
     },
     "storybook": {
       "cache": false,
       "persistent": true
     },
     "build-storybook": {
-      "dependsOn": ["^build"],
-      "outputs": ["storybook-static/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "storybook-static/**"
+      ]
     },
     "db:migrate": {
       "cache": false
@@ -42,5 +64,23 @@
     "db:seed": {
       "cache": false
     }
-  }
+  },
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "REDIS_URL",
+    "NODE_ENV",
+    "CI",
+    "JWT_SECRET",
+    "JWT_REFRESH_SECRET",
+    "OTP_PEPPER",
+    "DATA_ENC_KEY",
+    "CORS_ORIGIN",
+    "FRONT_URL",
+    "OAUTH_MOCK",
+    "PHONE_MOCK_NON_WHATSAPP",
+    "RATE_LIMIT_MAX",
+    "PLAYWRIGHT_BASE_URL",
+    "VITE_API_URL",
+    "VITE_WS_URL"
+  ]
 }

@@ -60,7 +60,7 @@ async function resolveUpgradeProof(
 /**
  * BE-2.5 Invité + upgrade sans perte (08b-§4).
  * - POST guest : User guest=true + Device léger + tokens (guestToken = refresh).
- * - POST guest/upgrade (****** guest + preuve provider) : merge transactionnel
+ * - POST guest/upgrade (Bearer guest + preuve provider) : merge transactionnel
  *   (xp/sessions/answers/progress/badges réassignés, guest=false, Identity liée).
  *   Idempotent : 2e upgrade → 200 même user.
  */

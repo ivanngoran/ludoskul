@@ -1,25 +1,24 @@
-import type { ExerciseCode, GeneratedQuestion } from '../types/index.js';
-import { generateAdd, generateSub, generateTab } from './arithmetic.js';
-import { generateShape2d } from './shape2d.js';
-import { generateSuite } from './suite.js';
-import { generateTime } from './time.js';
+import type { ExerciseCode, ExerciseHelp, GeneratedQuestion, GeneratorFn } from '../types/index.js';
+import { MATH_GENERATORS, MATH_HELP } from './math/index.js';
+import { SUBJECT_GENERATORS, SUBJECT_HELP } from './subjects/index.js';
 
-export function generateQuestions(code: ExerciseCode, level: number, seed: string): GeneratedQuestion[] {
-    if (level < 1 || level > 15) throw new Error(`Niveau invalide : ${level} (1-15)`);
-    switch (code) {
-        case 'ADD':
-            return generateAdd(level, seed);
-        case 'SUB':
-            return generateSub(level, seed);
-        case 'TAB':
-            return generateTab(level, seed);
-        case 'SHAPE_2D':
-            return generateShape2d(level, seed);
-        case 'TIME':
-            return generateTime(level, seed);
-        case 'SUITE':
-            return generateSuite(level, seed);
-        default:
-            throw new Error(`Générateur non implémenté en pilote : ${code}`);
-    }
+export const GENERATORS: Partial<Record<ExerciseCode, GeneratorFn>> = { ...MATH_GENERATORS, ...SUBJECT_GENERATORS };
+export const HELP: Partial<Record<ExerciseCode, ExerciseHelp>> = { ...MATH_HELP, ...SUBJECT_HELP };
+
+export function hasGenerator(code: ExerciseCode): boolean {
+    return typeof GENERATORS[code] === 'function';
 }
+
+/** 3 questions déterministes pour (code, niveau, seed). Même entrée → même sortie (navigateur et serveur). */
+export function generateQuestions(code: ExerciseCode, level: number, seed: string): GeneratedQuestion[] {
+    if (!Number.isInteger(level) || level < 1 || level > 15) throw new Error(`Niveau invalide : ${level} (1-15)`);
+    const gen = GENERATORS[code];
+    if (!gen) throw new Error(`Générateur non implémenté : ${code}`);
+    return gen(level, seed);
+}
+
+export function helpFor(code: ExerciseCode): ExerciseHelp | null {
+    return HELP[code] ?? null;
+}
+
+export { buildQuestion, generateUnique, numericDistractors, sample } from './common.js';

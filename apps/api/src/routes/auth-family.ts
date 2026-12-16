@@ -17,7 +17,7 @@ import { ensureUniquePseudo } from '../modules/auth/users.js';
 
 /**
  * BE-2.8 Famille + consentement + rankingPublic (08b-§2, 10-§2).
- * - POST family/children (****** parent vérifié) : crée User isChild + consentement.
+ * - POST family/children (Bearer parent vérifié) : crée User isChild + consentement.
  * - GET family/children : progression par enfant (arcade + training).
  * - POST family/invite : code/QR court 10 min one-shot (table OtpChallenge).
  * - GET family/join?token : connexion enfant sur appareil partagé.

@@ -85,13 +85,13 @@ describe.runIf(dbReady)('BE-2.7 Devices + refresh rotation + logout', () => {
 
     it('devices listés ; logout ne révoque que le device courant', async () => {
         const { token, refresh } = await registerUser();
-        const devices = await app.inject({ method: 'GET', url: '/api/auth/devices', headers: { authorization: `****** ${token}` } });
+        const devices = await app.inject({ method: 'GET', url: '/api/auth/devices', headers: { authorization: `Bearer ${token}` } });
         expect(devices.statusCode).toBe(200);
         expect(devices.json().devices.length).toBeGreaterThanOrEqual(1);
         const logout = await app.inject({
             method: 'POST',
             url: '/api/auth/logout',
-            headers: { authorization: `****** ${token}`, cookie: `refreshToken=${refresh}` },
+            headers: { authorization: `Bearer ${token}`, cookie: `refreshToken=${refresh}` },
         });
         expect(logout.statusCode).toBe(204);
         const after = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });

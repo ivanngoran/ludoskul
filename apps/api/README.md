@@ -58,7 +58,7 @@ Auth (BE-EPIC-2, 08b-§4) — hors prod, `debug:{code,magicToken}` retourné
 - `GET /api/auth/oauth/:provider/url` + `GET .../callback?code&state`
   (mocks : `OAUTH_MOCK=1` + code pré-enregistré côté serveur)
 - `POST /api/auth/phone/code|verify` (WhatsApp puis SMS même code)
-- `POST /api/auth/guest` + `POST /api/auth/guest/upgrade` (****** + preuve)
+- `POST /api/auth/guest` + `POST /api/auth/guest/upgrade` (Bearer + preuve)
 - `GET|DELETE /api/auth/identities[/:provider]` (garde dernier moyen)
 - `POST /api/auth/refresh|logout` + `GET|DELETE /api/auth/devices[/:id]`
 - `GET|PATCH|DELETE /api/auth/me` + `POST /api/auth/merge/confirm`

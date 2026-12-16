@@ -66,7 +66,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const upgrade = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${guest.token}` },
+            headers: { authorization: `Bearer ${guest.token}` },
             payload: { proof: { type: 'email', email, code } },
         });
         expect(upgrade.statusCode).toBe(200);
@@ -88,7 +88,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const first = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${guest.token}` },
+            headers: { authorization: `Bearer ${guest.token}` },
             payload: { proof: { type: 'email', email, code: codeRes.json().debug.code } },
         });
         expect(first.statusCode).toBe(200);
@@ -96,7 +96,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const second = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${token2}` },
+            headers: { authorization: `Bearer ${token2}` },
             payload: { proof: { type: 'email', email, code: '000000' } },
         });
         expect(second.statusCode).toBe(200);

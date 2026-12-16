@@ -136,7 +136,9 @@ export const questionItemSchema = z.object({
     hash: z.string(),
     prompt: z.string(),
     options: z.array(z.string()).length(4),
-    asset: z.string().nullable(),
+    // Illustration structurée (QuestionAsset), rendue en SVG côté front ; jamais de HTML brut.
+    asset: z.object({ type: z.string() }).passthrough().nullable(),
+    optionsKind: z.enum(['text', 'shape2d', 'shape3d', 'emoji']).optional(),
 });
 
 export const questionsResponseSchema = z.object({

@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import seedrandom from 'seedrandom';
+import { sha256Hex } from './sha256.js';
 
 export function shaSeed(...parts: string[]): string {
-    return createHash('sha256').update(parts.join(':')).digest('hex');
+    return sha256Hex(parts.join(':'));
 }
 
 export function arcadeSeed(sessionId: string, code: string, level: number): string {

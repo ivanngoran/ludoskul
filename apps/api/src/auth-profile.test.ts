@@ -55,7 +55,7 @@ describe.runIf(dbReady)('BE-2.9 Profil lecture/MAJ/suppression', () => {
 
     it('GET me : profil complet + providers + devices', async () => {
         const { token } = await registerUser();
-        const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `****** ${token}` } });
+        const me = await app.inject({ method: 'GET', url: '/api/auth/me', headers: { authorization: `Bearer ${token}` } });
         expect(me.statusCode).toBe(200);
         expect(me.json()).toMatchObject({ guest: false, rankingPublic: true, isChild: false, devices: 1 });
         expect(me.json().providers).toContain('email');
@@ -67,7 +67,7 @@ describe.runIf(dbReady)('BE-2.9 Profil lecture/MAJ/suppression', () => {
         const clash = await app.inject({
             method: 'PATCH',
             url: '/api/auth/me',
-            headers: { authorization: `****** ${first.token}` },
+            headers: { authorization: `Bearer ${first.token}` },
             payload: { pseudo: second.pseudo },
         });
         expect(clash.statusCode).toBe(409);
@@ -75,7 +75,7 @@ describe.runIf(dbReady)('BE-2.9 Profil lecture/MAJ/suppression', () => {
         const ok = await app.inject({
             method: 'PATCH',
             url: '/api/auth/me',
-            headers: { authorization: `****** ${first.token}` },
+            headers: { authorization: `Bearer ${first.token}` },
             payload: { theme: 'ocean', country: 'FR' },
         });
         expect(ok.statusCode).toBe(200);
@@ -87,21 +87,21 @@ describe.runIf(dbReady)('BE-2.9 Profil lecture/MAJ/suppression', () => {
         const noProof = await app.inject({
             method: 'DELETE',
             url: '/api/auth/me',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: {},
         });
         expect(noProof.statusCode).toBe(403);
         const badProof = await app.inject({
             method: 'DELETE',
             url: '/api/auth/me',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { password: 'faux1234' },
         });
         expect(badProof.statusCode).toBe(403);
         const deleted = await app.inject({
             method: 'DELETE',
             url: '/api/auth/me',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { password: 'secret12' },
         });
         expect(deleted.statusCode).toBe(204);

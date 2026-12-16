@@ -83,7 +83,7 @@ describe.runIf(dbReady)('BE-2.3 OAuth Google + Apple URL/callback/link', () => {
         const dup = await app.inject({
             method: 'POST',
             url: '/api/auth/oauth/google/link',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { code: 'google-link-2' },
         });
         expect(dup.statusCode).toBe(409);

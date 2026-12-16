@@ -19,7 +19,7 @@ import {
  * BE-2.3 OAuth Google + Apple URL/callback/link (08b-§4).
  * - GET url : PKCE S256 + state/nonce 10 min.
  * - GET callback : échange + vérif, email_verified exigé, fusion si email vérifié.
- * - POST link (******) : ALREADY_LINKED / EMAIL_CONFLICT + suggestedAction.
+ * - POST link (Bearer) : ALREADY_LINKED / EMAIL_CONFLICT + suggestedAction.
  */
 
 const callbackQuerySchema = z.object({ code: z.string().min(1), state: z.string().min(1) });

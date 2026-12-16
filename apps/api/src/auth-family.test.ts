@@ -58,7 +58,7 @@ describe.runIf(dbReady)('BE-2.8 Famille + consentement + rankingPublic', () => {
         const created = await app.inject({
             method: 'POST',
             url: '/api/family/children',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { pseudo: `Kid_${Date.now().toString(36).slice(-6)}`, birthYear: 2018 },
         });
         expect(created.statusCode).toBe(201);
@@ -77,18 +77,18 @@ describe.runIf(dbReady)('BE-2.8 Famille + consentement + rankingPublic', () => {
         const created = await app.inject({
             method: 'POST',
             url: '/api/family/children',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { pseudo: `Kid2_${Date.now().toString(36).slice(-5)}`, birthYear: 2016 },
         });
         const childId = created.json().child.id as string;
         userIds.push(childId);
-        const list = await app.inject({ method: 'GET', url: '/api/family/children', headers: { authorization: `****** ${token}` } });
+        const list = await app.inject({ method: 'GET', url: '/api/family/children', headers: { authorization: `Bearer ${token}` } });
         expect(list.statusCode).toBe(200);
         expect(list.json().children.length).toBeGreaterThanOrEqual(1);
         const patched = await app.inject({
             method: 'PATCH',
             url: `/api/family/children/${childId}`,
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { rankingPublic: true },
         });
         expect(patched.statusCode).toBe(200);
@@ -100,7 +100,7 @@ describe.runIf(dbReady)('BE-2.8 Famille + consentement + rankingPublic', () => {
         const created = await app.inject({
             method: 'POST',
             url: '/api/family/children',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { pseudo: `Kid3_${Date.now().toString(36).slice(-5)}`, birthYear: 2019 },
         });
         const childId = created.json().child.id as string;
@@ -108,7 +108,7 @@ describe.runIf(dbReady)('BE-2.8 Famille + consentement + rankingPublic', () => {
         const invite = await app.inject({
             method: 'POST',
             url: '/api/family/invite',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { childId },
         });
         expect(invite.statusCode).toBe(200);
@@ -127,7 +127,7 @@ describe.runIf(dbReady)('BE-2.8 Famille + consentement + rankingPublic', () => {
         const res = await app.inject({
             method: 'POST',
             url: '/api/family/children',
-            headers: { authorization: `****** ${guest.json().accessToken}` },
+            headers: { authorization: `Bearer ${guest.json().accessToken}` },
             payload: { pseudo: `KidX_${Date.now().toString(36).slice(-5)}`, birthYear: 2018 },
         });
         expect(res.statusCode).toBe(403);

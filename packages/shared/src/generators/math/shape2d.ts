@@ -1,5 +1,5 @@
-import type { GeneratedQuestion } from '../types/index.js';
-import { questionHash, rngFromSeed, shuffle } from './rng.js';
+import type { GeneratedQuestion } from '../../types/index.js';
+import { questionHash, rngFromSeed, shuffle } from '../rng.js';
 
 export interface ShapeDef {
     id: string;
@@ -74,6 +74,7 @@ export function generateShape2d(level: number, seed: string): GeneratedQuestion[
             prompt,
             options,
             asset: null,
+            optionsKind: 'shape2d',
             answer: targetId,
         });
     }
