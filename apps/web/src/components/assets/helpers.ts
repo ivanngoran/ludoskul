@@ -69,7 +69,9 @@ export function colLetter(i: number): string {
 }
 
 export function coinLabel(cents: number): string {
-    return cents >= 100 ? `${frNumber(cents / 100)} €` : `${cents} c`;
+    if (cents < 100) return `${cents} c`;
+    // Montant en euros : 2 € / 2,50 € (jamais « 2,5 € »).
+    return cents % 100 === 0 ? `${cents / 100} €` : `${(cents / 100).toFixed(2).replace('.', ',')} €`;
 }
 
 const NICE = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000];

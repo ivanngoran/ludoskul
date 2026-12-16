@@ -53,8 +53,9 @@ export function toE164(country: PhoneCountry, raw: string): string | null {
 /** Affichage masqué (08b-§3) : +225 07 •• •• 34 56. */
 export function maskPhone(e164: string): string {
     const d = e164.replace(/\D/g, '');
-    if (d.length < 6) return e164;
-    return `+${d.slice(0, d.length - 6)} •• •• ${d.slice(-4, -2)} ${d.slice(-2)}`;
+    if (d.length < 9) return e164;
+    // On masque les 4 chiffres qui précèdent les 4 derniers.
+    return `+${d.slice(0, d.length - 8)} •• •• ${d.slice(-4, -2)} ${d.slice(-2)}`;
 }
 
 /** Validation email simple côté client (le serveur fait foi). */
