@@ -10,7 +10,7 @@ import { generateUnique } from '../common.js';
 import type { Rng } from '../rng.js';
 import { shuffle } from '../rng.js';
 import { choiceQuestion, numericQuestion, orderQuestion, relationQuestion } from './build.js';
-import { choose, fmtEuro, fmtHundredths, fmtInt, fmtPct, fmtTenths, fmtUnits, gcd, NBSP, rint } from './format.js';
+import { choose, fmtEuro, fmtFcfa, fmtHundredths, fmtInt, fmtPct, fmtTenths, fmtUnits, gcd, NBSP, rint } from './format.js';
 import { range } from './arithmetic.js';
 
 /** « 1 dixième », « 3 dixièmes » (accord au pluriel). */
@@ -363,7 +363,16 @@ function fracRelation(seed: string, index: number, rng: Rng): GeneratedQuestion 
     const den = (a[1] * b[1]) / gcd(a[1], b[1]);
     const na = (a[0] * den) / a[1];
     const nb = (b[0] * den) / b[1];
-    return relationQuestion(seed, index, rng, fl(a), fl(b), sign, `Avec ${den} parts : ${[[fl(a), na], [fl(b), nb]].map(([f, n]) => (f === `${n}/${den}` ? f : `${f} = ${n}/${den}`)).join(' et ')}`);
+    const conv = [
+        [fl(a), na],
+        [fl(b), nb],
+    ].filter(([f, n]) => f !== `${n}/${den}`);
+    // Une fraction déjà écrite avec ${den} parts n’est pas répétée (« 1/2 = 3/6 et 3/6 »).
+    const expl =
+        conv.length === 2
+            ? `Avec ${den} parts : ${conv.map(([f, n]) => `${f} = ${n}/${den}`).join(' et ')}`
+            : `On écrit ${conv.map(([f, n]) => `${f} = ${n}/${den}`).join('')}, puis on compare les numérateurs`;
+    return relationQuestion(seed, index, rng, fl(a), fl(b), sign, expl);
 }
 
 function fracLevel(seed: string, index: number, rng: Rng, level: number): GeneratedQuestion | null {
@@ -769,10 +778,24 @@ function pourcLevel(seed: string, index: number, rng: Rng, level: number): Gener
             return pctOf(seed, index, rng, choose(rng, [20, 30, 40, 60]), 10 * rint(rng, 2, 20));
         case 12: {
             const p = choose(rng, [50, 25, 10, 20]);
+            const item = choose(rng, ['Un ballon', 'Un livre', 'Un jeu', 'Un sac', 'Une montre', 'Une robe', 'Un pantalon']);
+            if (rng() < 0.5) {
+                // Francs CFA : prix en milliers (2 000 à 20 000 F), remise en centaines de francs.
+                const price = 1000 * rint(rng, 2, 20);
+                const off = (price * p) / 100;
+                return numericQuestion(seed, index, rng, {
+                    prompt: `${item} coûte ${fmtFcfa(price)}. Il y a une remise de ${fmtPct(p)}. Quel est le nouveau prix ?`,
+                    answer: price - off,
+                    fmt: fmtFcfa,
+                    step: 50,
+                    min: 50,
+                    extra: [off, price - off / 2, price + off],
+                    explanation: `Remise : ${fmtPct(p)} de ${fmtFcfa(price)} = ${fmtFcfa(off)}, puis ${fmtInt(price)} − ${fmtInt(off)} = ${fmtFcfa(price - off)}`,
+                });
+            }
             const mult = p === 50 ? 2 : p === 25 ? 4 : p === 20 ? 5 : 10;
             const price = mult * rint(rng, Math.ceil(10 / mult), Math.floor(100 / mult));
             const off = (price * p) / 100;
-            const item = choose(rng, ['Un ballon', 'Un livre', 'Un jeu', 'Un sac', 'Une montre', 'Une robe', 'Un pantalon']);
             return numericQuestion(seed, index, rng, {
                 prompt: `${item} coûte ${price} €. Il y a une remise de ${fmtPct(p)}. Quel est le nouveau prix ?`.replace(/ €/g, `${NBSP}€`),
                 answer: price - off,

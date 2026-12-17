@@ -3,14 +3,14 @@
  * - SUITE : moitié nombres, moitié motifs (L3, L6, L13 → asset `pattern`, propositions emoji).
  *   Alternance L10 : 5 termes affichés, la réponse suit exactement la règle (corrige l'ancien `s + 2a − 2b + a`).
  * - PROB : 1 opération L1-10, 2 opérations L11-15, données inutiles L15. Énoncés ≤ 140 caractères, prénoms
- *   variés et tournures neutres (pas de pronom genré).
+ *   variés ; un pronom (il/elle) seulement quand il suit le prénom choisi. Prix en euros ou en francs CFA (graine).
  */
 import type { GeneratedQuestion } from '../../types/index.js';
 import { generateUnique } from '../common.js';
 import type { Rng } from '../rng.js';
 import { shuffle } from '../rng.js';
 import { choiceQuestion, numericQuestion } from './build.js';
-import { choose, fmtClockMinutes, fmtEuro, fmtInt, NBSP, rint } from './format.js';
+import { choose, fmtClockMinutes, fmtEuro, fmtFcfa, fmtInt, NBSP, rint } from './format.js';
 
 /** « de billes », « d’oranges » (élision devant une voyelle). */
 const de = (w: string) => (/^[aeiouyéèêh]/i.test(w) ? `d’${w}` : `de ${w}`);
@@ -176,6 +176,9 @@ export function generateSuite(level: number, seed: string): GeneratedQuestion[] 
 // ---------------------------------------------------------------------------------------------------------------
 
 const NAMES = ['Awa', 'Koffi', 'Léa', 'Moussa', 'Fatou', 'Tom', 'Aya', 'Yao', 'Inès', 'Kouamé', 'Mariam', 'Hugo', 'Ama', 'Salif', 'Nina', 'Ibrahim'];
+/** Prénoms féminins de NAMES (les autres sont masculins) : pronom « elle » / « il ». */
+const FEMININE = new Set(['Awa', 'Léa', 'Fatou', 'Aya', 'Inès', 'Mariam', 'Ama', 'Nina']);
+const pronoun = (name: string) => (FEMININE.has(name) ? 'elle' : 'il');
 const OBJECTS = ['mangues', 'billes', 'bonbons', 'images', 'crayons', 'oranges', 'livres', 'ballons'];
 
 interface ProbSpec {
@@ -189,13 +192,20 @@ interface ProbSpec {
 
 const fmtMC = (cm: number) => (cm % 100 === 0 ? `${cm / 100}${NBSP}m` : cm < 100 ? `${cm}${NBSP}cm` : `${Math.floor(cm / 100)}${NBSP}m ${cm % 100}${NBSP}cm`);
 const eur = (n: number) => `${fmtInt(n)}${NBSP}€`;
+/** Prix entiers : euros ou francs CFA (multiples de 25 F), choisis par la graine. */
+interface Money {
+    fmt: (n: number) => string;
+}
+const EURO: Money = { fmt: eur };
+const CFA: Money = { fmt: fmtFcfa };
 
 function probLevel(rng: Rng, level: number): ProbSpec | null {
     const [A, B] = shuffle(rng, NAMES) as [string, string];
     const obj = choose(rng, OBJECTS);
     switch (level) {
         case 1: {
-            const a = rint(rng, 1, 5);
+            // a ≥ 2 : jamais « 1 crayons ».
+            const a = rint(rng, 2, 5);
             const b = rint(rng, 1, 5);
             return { prompt: `${A} a ${a} ${obj}. ${B} lui en donne ${b}. Combien ${de(obj)} a ${A} maintenant ?`, answer: a + b, extra: [Math.abs(a - b), a + b + 1], explanation: `On ajoute : ${a} + ${b} = ${a + b}` };
         }
@@ -249,6 +259,18 @@ function probLevel(rng: Rng, level: number): ProbSpec | null {
             };
         }
         case 8: {
+            if (rng() < 0.5) {
+                const a = 50 * rint(rng, 4, 12);
+                const b = 25 * rint(rng, 4, 12);
+                return {
+                    prompt: `Un cahier coûte ${fmtFcfa(a)} et un stylo ${fmtFcfa(b)}. Combien coûtent-ils ensemble ?`,
+                    answer: a + b,
+                    extra: [a + b + 100, a + b - 50, Math.abs(a - b)],
+                    explanation: `${fmtFcfa(a)} + ${fmtFcfa(b)} = ${fmtFcfa(a + b)}`,
+                    fmt: fmtFcfa,
+                    step: 25,
+                };
+            }
             const a = 100 * rint(rng, 1, 5);
             const b = 50 * rint(rng, 1, 9);
             if (b % 100 === 0) return null;
@@ -265,7 +287,7 @@ function probLevel(rng: Rng, level: number): ProbSpec | null {
             const start = rint(rng, 7, 16) * 60 + choose(rng, [0, 15, 30]);
             const d = choose(rng, [15, 20, 30, 45]);
             return {
-                prompt: `${A} part à ${fmtClockMinutes(start)}. Le trajet dure ${d}${NBSP}min. À quelle heure est l’arrivée ?`,
+                prompt: `${A} part à ${fmtClockMinutes(start)}. Le trajet dure ${d}${NBSP}min. À quelle heure arrive-t-${pronoun(A)} ?`,
                 answer: start + d,
                 extra: [start - d, start + d + 60, start + d + 10],
                 explanation: `${fmtClockMinutes(start)} + ${d} min = ${fmtClockMinutes(start + d)}`,
@@ -284,31 +306,47 @@ function probLevel(rng: Rng, level: number): ProbSpec | null {
             return { prompt: `Une bibliothèque a ${a} livres. On en prête ${b}. Combien de livres restent ?`, answer: a - b, extra: [a + b, a - b - 10, a - b + 100], explanation: `${a} − ${b} = ${a - b}` };
         }
         case 11: {
+            if (rng() < 0.5) {
+                const [x, y, z] = [500 * rint(rng, 2, 9), 500 * rint(rng, 2, 9), 250 * rint(rng, 2, 9)];
+                return {
+                    prompt: `${A} achète un livre à ${fmtFcfa(x)}, un jeu à ${fmtFcfa(y)} et une trousse à ${fmtFcfa(z)}. Combien en tout ?`,
+                    answer: x + y + z,
+                    extra: [x + y, y + z, x + y + z + 1000],
+                    explanation: `${fmtInt(x)} + ${fmtInt(y)} + ${fmtInt(z)} = ${fmtFcfa(x + y + z)}`,
+                    fmt: fmtFcfa,
+                    step: 250,
+                };
+            }
             const [x, y, z] = [rint(rng, 2, 9), rint(rng, 2, 9), rint(rng, 2, 9)];
             return { prompt: `${A} achète un livre à ${x}${NBSP}€, un jeu à ${y}${NBSP}€ et une trousse à ${z}${NBSP}€. Combien en tout ?`, answer: x + y + z, extra: [x + y, y + z, x + y + z + 10], explanation: `${x} + ${y} + ${z} = ${x + y + z} €`, fmt: eur };
         }
         case 12: {
-            const a = rint(rng, 10, 30);
-            const b = rint(rng, 2, 10);
-            const c = rint(rng, 3, a + b - 2);
+            const m = rng() < 0.5 ? CFA : EURO;
+            const k = m === CFA ? 100 : 1;
+            const a = k * rint(rng, 10, 30);
+            const b = k * rint(rng, 2, 10);
+            const c = k * rint(rng, 3, a / k + b / k - 2);
             return {
-                prompt: `${A} a ${a}${NBSP}€, reçoit ${b}${NBSP}€, puis achète un livre à ${c}${NBSP}€. Combien d’euros lui reste-t-il ?`,
+                prompt: `${A} a ${m.fmt(a)}, reçoit ${m.fmt(b)}, puis achète un livre à ${m.fmt(c)}. Combien d’argent lui reste-t-il ?`,
                 answer: a + b - c,
                 extra: [a + b, Math.abs(a - c), a + b + c],
-                explanation: `${a} + ${b} = ${a + b}, puis ${a + b} − ${c} = ${a + b - c} €`,
-                fmt: eur,
+                explanation: `${fmtInt(a)} + ${fmtInt(b)} = ${fmtInt(a + b)}, puis ${fmtInt(a + b)} − ${fmtInt(c)} = ${m.fmt(a + b - c)}`,
+                fmt: m.fmt,
+                step: k,
             };
         }
         case 13: {
+            const m = rng() < 0.5 ? CFA : EURO;
             const n = rint(rng, 2, 5);
-            const p = rint(rng, 2, 6);
-            const g = rint(rng, 1, 4);
+            const p = m === CFA ? 50 * rint(rng, 4, 10) : rint(rng, 2, 6);
+            const g = m === CFA ? 25 * rint(rng, 2, 8) : rint(rng, 1, 4);
             return {
-                prompt: `${A} achète ${n} cahiers à ${p}${NBSP}€ chacun et une gomme à ${g}${NBSP}€. Quel est le prix total ?`,
+                prompt: `${A} achète ${n} cahiers à ${m.fmt(p)} chacun et une gomme à ${m.fmt(g)}. Quel est le prix total ?`,
                 answer: n * p + g,
                 extra: [n * p, n + p + g, n * (p + g)],
-                explanation: `${n} × ${p} = ${n * p}, puis ${n * p} + ${g} = ${n * p + g} €`,
-                fmt: eur,
+                explanation: `${n} × ${fmtInt(p)} = ${fmtInt(n * p)}, puis ${fmtInt(n * p)} + ${fmtInt(g)} = ${m.fmt(n * p + g)}`,
+                fmt: m.fmt,
+                step: m === CFA ? 25 : 1,
             };
         }
         case 14: {
@@ -329,7 +367,7 @@ function probLevel(rng: Rng, level: number): ProbSpec | null {
             const useless = rint(rng, 20, 40);
             const ans = (total - abs) * k;
             return {
-                prompt: `Une classe a ${total} élèves, dont ${abs} absents, et ${useless} chaises. Chaque présent reçoit ${k} ${obj}. Combien en faut-il ?`,
+                prompt: `Une classe a ${total} élèves, dont ${abs} absent${abs > 1 ? 's' : ''}, et ${useless} chaises. Chaque présent reçoit ${k} ${obj}. Combien en faut-il ?`,
                 answer: ans,
                 extra: [total * k, (total - abs) * k + k, useless * k, total - abs + k],
                 explanation: `Présents : ${total} − ${abs} = ${total - abs}, puis ${total - abs} × ${k} = ${ans} (les chaises ne servent pas)`,

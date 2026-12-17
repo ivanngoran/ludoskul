@@ -7,7 +7,7 @@ import type { GeneratedQuestion } from '../../types/index.js';
 import { generateUnique } from '../common.js';
 import type { Rng } from '../rng.js';
 import { numericQuestion } from './build.js';
-import { choose, fmtEuro, fmtInt, fmtTenths, fmtUnits, NBSP, rint } from './format.js';
+import { choose, fmtEuro, fmtFcfa, fmtInt, fmtTenths, fmtUnits, NBSP, rint } from './format.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Problèmes élémentaires (réutilisés par MIX)
@@ -250,7 +250,8 @@ function mulPairs(level: number): Array<[number, number]> {
         case 9:
             return tablePairs(range(2, 9), 2, 10);
         case 10:
-            return tablePairs(range(2, 10), 2, 10);
+            // Bilan des tables : pondéré vers les tables difficiles (6 à 9 en double), jamais « 2 × 2 ».
+            return [...tablePairs(range(6, 9), 3, 10), ...tablePairs(range(6, 9), 3, 10), ...tablePairs(range(3, 5), 6, 10)];
         case 11:
             return [...tablePairs([11], 2, 12), ...tablePairs([12], 2, 10)];
         case 12:
@@ -374,12 +375,16 @@ const TAB_TABLES: number[][] = [
     range(2, 13),
 ];
 const TAB_MIXED = new Set([6, 10, 14, 15]);
+/** Tables les plus difficiles, privilégiées au bilan final (L15). */
+const TAB_HARD = [6, 7, 8, 9, 12];
 
 export function generateTab(level: number, seed: string): GeneratedQuestion[] {
     const tables = TAB_TABLES[level - 1] as number[];
     return generateUnique(seed, (rng, index) => {
-        const t = choose(rng, tables);
-        const m = rint(rng, 2, 10);
+        const hard = level === 15 && rng() < 0.7;
+        const t = hard ? choose(rng, TAB_HARD) : choose(rng, tables);
+        // L15 : multiplicateurs ≥ 3 (≥ 6 pour les petites tables), pas de « 2 × 2 » au bilan.
+        const m = level === 15 ? rint(rng, t <= 5 ? 6 : 3, 10) : rint(rng, 2, 10);
         const p = t * m;
         const tip = t === 9 ? ` (10 × ${m} − ${m})` : '';
         // Format « t × ? = p » (facteur manquant) dans les niveaux mélangés, sinon `t × m` ou `m × t`.
@@ -476,6 +481,8 @@ function compDraw(rng: Rng, level: number): CompSpec {
             };
         }
         case 12:
+            // Monnaie : complément à 5 € ou à 1 000 FCFA (pièces de 25 F), choisi par la graine.
+            if (rng() < 0.5) return { target: 1000, n: pickNot(range(1, 39).map((x) => x * 25), 500), fmt: fmtFcfa, step: 25 };
             return { target: 500, n: pickNot(range(1, 49).map((x) => x * 10), 250), fmt: fmtEuro, step: 10 };
         case 13:
             return { target: 60, n: pickNot(range(1, 11).map((x) => x * 5), 30), fmt: (m) => `${m}${NBSP}min`, step: 5 };

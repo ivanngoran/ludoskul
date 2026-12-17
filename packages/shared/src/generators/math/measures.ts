@@ -1,8 +1,9 @@
 /**
  * Mesures : TIME, MES, MONEY (06b-§B).
- * - Heures écrites « 3h », « 9h05 » ; durées « 45 min », « 1h30 ». Lecture d'horloge en 1h-12h (cadran analogique).
+ * - Heures écrites « 3 h », « 9 h 05 » ; durées « 45 min », « 1 h 30 ». Lecture d'horloge de 1 h à 12 h (cadran analogique).
  * - MES : conversions exactes (10 mm = 1 cm, 100 cm = 1 m, 1 000 m = 1 km, 1 000 g = 1 kg, 100 cL = 1 L, 1 000 mL = 1 L).
- * - MONEY : centimes entiers en interne, affichage « 3 € », « 1,50 € », « 70 c » ; totaux ≤ 100 €, rendus ≥ 0.
+ * - MONEY : centimes entiers en interne, affichage « 3 € », « 1,50 € », « 70 centimes » ; totaux ≤ 100 €, rendus ≥ 0.
+ *   Variantes en francs CFA (public ivoirien) tirées par la graine, seulement sans visuel de pièces (l’asset `coins` dessine l’euro).
  */
 import type { GeneratedQuestion } from '../../types/index.js';
 import { generateUnique } from '../common.js';
@@ -10,7 +11,7 @@ import type { Rng } from '../rng.js';
 import { shuffle } from '../rng.js';
 import { range } from './arithmetic.js';
 import { choiceQuestion, numericQuestion, orderQuestion, relationQuestion } from './build.js';
-import { choose, fmtCents, fmtClockMinutes, fmtDuration, fmtEuro, fmtHM, fmtInt, fmtUnits, NBSP, rint, withUnit } from './format.js';
+import { choose, fmtCents, fmtClockMinutes, fmtDuration, fmtEuro, fmtFcfa, fmtHM, fmtInt, fmtUnits, NBSP, rint, withUnit } from './format.js';
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -18,7 +19,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 // TIME — heures et durées
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Lecture 12 h : minutes depuis 0h → « 3h15 » avec heure 1-12. */
+/** Lecture 12 h : minutes depuis minuit → « 3 h 15 » avec heure 1-12. */
 function fmt12(total: number): string {
     const t = ((total % 720) + 720) % 720;
     const h = Math.floor(t / 60) || 12;
@@ -115,10 +116,10 @@ function timeLevel(seed: string, index: number, rng: Rng, level: number): Genera
             if (r === 0) {
                 const h = rint(rng, 13, 23);
                 return choiceQuestion(seed, index, rng, {
-                    prompt: `${h}h, c’est quelle heure sur une horloge à aiguilles ?`,
+                    prompt: `${fmtHM(h, 0)}, c’est quelle heure sur une horloge à aiguilles ?`,
                     answer: fmtHM(h - 12, 0),
                     distractors: shuffle(rng, [h % 10 === 0 ? 1 : h % 10, h - 10, h - 11, h - 13 || 11, 12].filter((x) => x >= 1 && x <= 12 && x !== h - 12)).map((x) => fmtHM(x, 0)),
-                    explanation: `${h}h − 12 h = ${h - 12}h de l’après-midi ou du soir`,
+                    explanation: `${fmtHM(h, 0)} − 12 h = ${fmtHM(h - 12, 0)} de l’après-midi ou du soir`,
                 });
             }
             if (r === 1) {
@@ -128,7 +129,7 @@ function timeLevel(seed: string, index: number, rng: Rng, level: number): Genera
                     prompt: `${cap(HOUR_WORDS[h] ?? '')} ${when}, c’est :`,
                     answer: fmtHM(h + 12, 0),
                     distractors: shuffle(rng, [h + 10, h + 11, h + 13, h, h + 2].filter((x) => x !== h + 12 && x <= 23)).map((x) => fmtHM(x, 0)),
-                    explanation: `Après midi, on ajoute 12 : ${h} + 12 = ${h + 12}h`,
+                    explanation: `Après midi, on ajoute 12 : ${h} + 12 = ${h + 12}, donc ${fmtHM(h + 12, 0)}`,
                 });
             }
             const t = rint(rng, 6, 20) * 60 + choose(rng, [0, 15, 30, 45]);
@@ -172,7 +173,7 @@ function timeLevel(seed: string, index: number, rng: Rng, level: number): Genera
             const h = Math.floor(n / 60);
             const m = n % 60;
             const decErr = h * 60 + Math.round(((m / 60) * 100) % 100);
-            // 1h30 / 1h03 : minutes écrites à l'envers.
+            // 1 h 30 / 1 h 03 : minutes écrites à l'envers.
             const rev = m >= 10 ? [h * 60 + Number(String(m).split('').reverse().join(''))] : [];
             return choiceQuestion(seed, index, rng, {
                 prompt: `${n} min = ?`,
@@ -275,7 +276,7 @@ const HEAVY_OBJECTS: Array<[string, string]> = [
     ['🍓', 'la fraise'],
     ['🍎', 'la pomme'],
     ['🍉', 'la pastèque'],
-    ['🐕', 'le chien'],
+    ['🐑', 'le mouton'],
     ['🐄', 'la vache'],
     ['🐘', 'l’éléphant'],
 ];
@@ -312,7 +313,11 @@ function convQuestion(seed: string, index: number, rng: Rng, c: Conv, n: number,
         prompt: `${fmtInt(qty)}${NBSP}${qUnit} = combien de ${aUnit} ?`,
         answer: fmtQ(ans),
         distractors: [...new Set(shuffle(rng, cands).map(fmtQ))],
-        explanation: `1${NBSP}${c.from} = ${fmtInt(c.factor)}${NBSP}${c.to}, donc ${fmtInt(qty)}${NBSP}${qUnit} = ${fmtQ(ans)}`,
+        // n = 1 dans le sens direct : la règle suffit (pas de « 1 m = 100 cm, donc 1 m = 100 cm »).
+        explanation:
+            qty === 1 && !reverse
+                ? `1${NBSP}${c.from} = ${fmtInt(c.factor)}${NBSP}${c.to} : c’est la règle à retenir`
+                : `1${NBSP}${c.from} = ${fmtInt(c.factor)}${NBSP}${c.to}, donc ${fmtInt(qty)}${NBSP}${qUnit} = ${fmtQ(ans)}`,
     });
 }
 
@@ -569,55 +574,106 @@ export function generateMes(level: number, seed: string): GeneratedQuestion[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// MONEY — monnaie euro
+// MONEY — monnaie (euro ; variantes en francs CFA sans visuel de pièces)
 // ---------------------------------------------------------------------------------------------------------------
 
 const COINS = [1, 2, 5, 10, 20, 50, 100, 200];
 const BILLS = [500, 1000, 2000];
 const fmtMoney = (c: number) => (c < 100 ? fmtCents(c) : fmtEuro(c));
 
-const ITEMS: Array<[string, number, number]> = [
-    // [article, prix min, prix max] en centimes (multiples de 10)
+/** [article, prix min, prix max] dans l’unité de la monnaie (centimes d’euro ou francs CFA). */
+type PricedItem = [string, number, number];
+
+const ITEMS: PricedItem[] = [
+    // Centimes d’euro (multiples de 10).
     ['un cahier', 150, 400],
     ['un stylo', 50, 250],
     ['une gomme', 50, 150],
     ['une règle', 100, 300],
     ['un jus', 100, 300],
     ['un pain', 80, 200],
-    ['des bananes', 150, 400],
+    ['un kilo de bananes', 150, 400],
     ['un ballon', 500, 1200],
     ['un livre', 400, 1200],
-    ['des crayons', 200, 600],
+    ['un paquet de crayons', 200, 600],
     ['une trousse', 300, 900],
-    ['des mangues', 200, 500],
+    ['un kilo de mangues', 200, 500],
 ];
 /** Articles plus chers, utilisés seulement pour les rendus de monnaie sur 20 € ou 50 €. */
-const BIG_ITEMS: Array<[string, number, number]> = [
+const BIG_ITEMS: PricedItem[] = [
     ['un tee-shirt', 600, 2000],
     ['un jeu de société', 800, 3500],
     ['un sac à dos', 1000, 3000],
     ['une montre', 1000, 4500],
-    ['des chaussures', 1500, 4500],
+    ['une paire de chaussures', 1500, 4500],
+];
+/** Mêmes articles en francs CFA (prix courants, multiples de 50 F). */
+const ITEMS_FCFA: PricedItem[] = [
+    ['un cahier', 200, 600],
+    ['un stylo', 100, 300],
+    ['une gomme', 50, 200],
+    ['une règle', 100, 400],
+    ['un jus', 200, 500],
+    ['une baguette de pain', 150, 300],
+    ['un ananas', 300, 1000],
+    ['un ballon', 2000, 6000],
+    ['un livre', 1500, 5000],
+    ['un paquet de crayons', 500, 1500],
+    ['une trousse', 1000, 3000],
+    ['un tas de mangues', 300, 1000],
+];
+const BIG_ITEMS_FCFA: PricedItem[] = [
+    ['un tee-shirt', 2000, 6000],
+    ['un jeu de société', 3000, 9500],
+    ['un sac à dos', 4000, 9500],
+    ['une montre', 3000, 9500],
+    ['une paire de chaussures', 5000, 9500],
 ];
 
+interface Currency {
+    fmt: (n: number) => string;
+    /** Pas des prix, dans l’unité interne (10 centimes ou 50 F). */
+    step: number;
+    items: PricedItem[];
+    big: PricedItem[];
+}
+const EUR: Currency = { fmt: fmtEuro, step: 10, items: ITEMS, big: BIG_ITEMS };
+const FCFA: Currency = { fmt: fmtFcfa, step: 50, items: ITEMS_FCFA, big: BIG_ITEMS_FCFA };
+
+/** Euro ou franc CFA, choisi par la graine (une question sur deux environ). */
+const pickCurrency = (rng: Rng): Currency => (rng() < 0.5 ? EUR : FCFA);
+
 /** Un article dont le prix habituel correspond au montant (pas de « jus à 19,80 € »). */
-function itemFor(rng: Rng, cost: number): string {
-    const fits = [...ITEMS, ...BIG_ITEMS].filter(([, lo, hi]) => lo <= cost && cost <= hi);
+function itemFor(rng: Rng, cost: number, cur: Currency = EUR): string {
+    const fits = [...cur.items, ...cur.big].filter(([, lo, hi]) => lo <= cost && cost <= hi);
     return fits.length > 0 ? choose(rng, fits)[0] : 'un article';
 }
 
-function price(rng: Rng, lo: number, hi: number): number {
-    return 10 * rint(rng, Math.ceil(lo / 10), Math.floor(hi / 10));
+function price(rng: Rng, lo: number, hi: number, step = 10): number {
+    return step * rint(rng, Math.ceil(lo / step), Math.floor(hi / step));
 }
 
-/** Rendu « sans retenue » sur les centimes (10 − 7,20 → 3,20 au lieu de 2,80). */
+/** Rendu « sans retenue » sur les deux derniers chiffres (10 − 7,20 → 3,20 au lieu de 2,80 ; 1 000 − 650 → 450). */
 function changeError(paid: number, cost: number): number {
     const e = Math.floor(paid / 100) - Math.floor(cost / 100);
     const c = Math.abs((paid % 100) - (cost % 100));
     return e * 100 + c;
 }
 
-function moneyNumeric(seed: string, index: number, rng: Rng, prompt: string, answer: number, explanation: string, extra: number[] = [], asset: GeneratedQuestion['asset'] = null, cents = false) {
+function moneyNumeric(seed: string, index: number, rng: Rng, prompt: string, answer: number, explanation: string, extra: number[] = [], asset: GeneratedQuestion['asset'] = null, cents = false, cur: Currency = EUR) {
+    if (cur === FCFA) {
+        return numericQuestion(seed, index, rng, {
+            prompt,
+            answer,
+            fmt: fmtFcfa,
+            step: 50,
+            min: 50,
+            extra: extra.filter((x) => x % 50 === 0),
+            offsets: [1, -1, 2, -2, 10, -10, 20, -20],
+            explanation,
+            asset,
+        });
+    }
     return numericQuestion(seed, index, rng, {
         prompt,
         answer,
@@ -629,6 +685,12 @@ function moneyNumeric(seed: string, index: number, rng: Rng, prompt: string, ans
         explanation,
         asset,
     });
+}
+
+/** Somme payée pour un rendu de monnaie, selon le niveau et la monnaie. */
+function paidFor(rng: Rng, level: number, cur: Currency): number {
+    if (cur === FCFA) return level === 9 ? 1000 : level === 10 ? 2000 : level === 12 ? 5000 : choose(rng, [5000, 10000]);
+    return level === 9 ? 500 : level === 10 ? 1000 : level === 12 ? 2000 : choose(rng, [2000, 5000]);
 }
 
 function moneyLevel(seed: string, index: number, rng: Rng, level: number): GeneratedQuestion | null {
@@ -677,27 +739,27 @@ function moneyLevel(seed: string, index: number, rng: Rng, level: number): Gener
                     prompt: `${e}${NBSP}€ = combien de centimes ?`,
                     answer: fmtCents(e * 100),
                     distractors: shuffle(rng, [e * 10, e * 1000, e + 100, e * 100 + 10]).map(fmtCents),
-                    explanation: e === 1 ? '1 € = 100 centimes' : `1 € = 100 c, donc ${e} € = ${e * 100} c`,
+                    explanation: e === 1 ? '1 € = 100 centimes : c’est la règle à retenir' : `1 € = 100 centimes, donc ${e} € = ${e * 100} centimes`,
                 });
             }
             if (r === 1) {
                 const c = 10 * rint(rng, 11, 49);
                 if (c % 100 === 0) return null;
                 return choiceQuestion(seed, index, rng, {
-                    prompt: `${c}${NBSP}c = combien d’euros ?`,
+                    prompt: `${fmtCents(c)} = combien d’euros ?`,
                     answer: fmtEuro(c),
                     distractors: shuffle(rng, [fmtEuro(c * 10), fmtEuro(c + 100), fmtEuro(c - 100 > 0 ? c - 100 : c + 200), `${c}${NBSP}€`, fmtEuro(Math.floor(c / 100) * 100 + (c % 100) / 10)]),
-                    explanation: `100 c = 1 €, donc ${c} c = ${fmtEuro(c)}`,
+                    explanation: `100 centimes = 1 €, donc ${c} centimes = ${fmtEuro(c)}`,
                 });
             }
             const coin = choose(rng, [10, 20, 50]);
             const ans = 100 / coin;
             return numericQuestion(seed, index, rng, {
-                prompt: `Combien de pièces de ${coin}${NBSP}c faut-il pour faire 1${NBSP}€ ?`,
+                prompt: `Combien de pièces de ${fmtCents(coin)} faut-il pour faire 1${NBSP}€ ?`,
                 answer: ans,
                 min: 1,
                 extra: [coin, 100 - coin, ans * 2],
-                explanation: `${ans} × ${coin} c = 100 c = 1 €`,
+                explanation: `${ans} × ${coin} centimes = 100 centimes = 1 €`,
             });
         }
         case 6: {
@@ -713,33 +775,45 @@ function moneyLevel(seed: string, index: number, rng: Rng, level: number): Gener
         }
         case 8:
         case 11: {
+            const cur = pickCurrency(rng);
             const n = level === 8 ? 2 : 3;
-            const picks = shuffle(rng, ITEMS).slice(0, n);
-            const ps = picks.map(([, lo, hi]) => (level === 8 && rng() < 0.4 ? 100 * rint(rng, Math.ceil(lo / 100), Math.max(Math.ceil(lo / 100), Math.floor(hi / 100))) : price(rng, lo, hi)));
+            // Prix ronds (euros entiers, centaines de francs) une fois sur 2-3 au niveau 8.
+            const round = 100;
+            const picks = shuffle(rng, cur.items).slice(0, n);
+            const ps = picks.map(([, lo, hi]) =>
+                level === 8 && rng() < 0.4 ? round * rint(rng, Math.ceil(lo / round), Math.max(Math.ceil(lo / round), Math.floor(hi / round))) : price(rng, lo, hi, cur.step),
+            );
             const s = ps.reduce((a, b) => a + b, 0);
-            const list = picks.map(([name], i) => `${name} à ${fmtEuro(ps[i] as number)}`);
+            const list = picks.map(([name], i) => `${name} à ${cur.fmt(ps[i] as number)}`);
             const prompt = `Tu achètes ${list.slice(0, -1).join(', ')} et ${list[list.length - 1]}. Combien paies-tu ?`;
-            return moneyNumeric(seed, index, rng, prompt, s, `${ps.map(fmtEuro).join(' + ')} = ${fmtEuro(s)}`, [s + 100, s - 100]);
+            const step = cur === FCFA ? 500 : 100;
+            return moneyNumeric(seed, index, rng, prompt, s, `${ps.map(cur.fmt).join(' + ')} = ${cur.fmt(s)}`, [s + step, s - step], null, false, cur);
         }
         case 9:
         case 10:
         case 12:
         case 14: {
-            const paid = level === 9 ? 500 : level === 10 ? 1000 : level === 12 ? 2000 : choose(rng, [2000, 5000]);
-            const cost = level === 9 ? 50 * rint(rng, 3, 9) : price(rng, paid * 0.3, paid - 20);
+            const cur = pickCurrency(rng);
+            const paid = paidFor(rng, level, cur);
+            const cost = level === 9 ? (cur === FCFA ? 50 * rint(rng, 3, 18) : 50 * rint(rng, 3, 9)) : price(rng, paid * 0.3, paid - 2 * cur.step, cur.step);
             const ans = paid - cost;
-            const item = itemFor(rng, cost);
+            const item = itemFor(rng, cost, cur);
+            const f = cur.fmt;
             return moneyNumeric(
                 seed,
                 index,
                 rng,
-                `Tu paies ${item} à ${fmtEuro(cost)} avec un billet de ${fmtEuro(paid)}. Combien te rend-on ?`,
+                `Tu paies ${item} à ${f(cost)} avec un billet de ${f(paid)}. Combien te rend-on ?`,
                 ans,
-                `${fmtEuro(paid)} − ${fmtEuro(cost)} = ${fmtEuro(ans)} (car ${fmtEuro(cost)} + ${fmtEuro(ans)} = ${fmtEuro(paid)})`,
+                `${f(paid)} − ${f(cost)} = ${f(ans)} (car ${f(cost)} + ${f(ans)} = ${f(paid)})`,
                 [changeError(paid, cost), ans + 100, ans - 100],
+                null,
+                false,
+                cur,
             );
         }
         case 13: {
+            // Euros seulement : quatre paniers en francs CFA dépasseraient la longueur d’énoncé autorisée.
             const base = price(rng, 400, 900);
             const totals = [...new Set([base, base + choose(rng, [-30, 30, -20, 20]), Math.floor(base / 100) * 100 + Number(String(base % 100).padStart(2, '0').split('').reverse().join('')), base + choose(rng, [-110, 110, 200])])];
             if (totals.length < 4 || totals.some((t) => t <= 100)) return null;
@@ -760,25 +834,34 @@ function moneyLevel(seed: string, index: number, rng: Rng, level: number): Gener
         }
         default: {
             if (rng() < 0.3) return moneyLevel(seed, index, rng, choose(rng, [11, 12, 13, 14]));
-            const budget = 100 * rint(rng, 10, 20);
-            const picks = shuffle(rng, ITEMS.filter(([, , hi]) => hi <= 600)).slice(0, 3);
-            const ps = picks.map(([, lo, hi]) => price(rng, lo, hi));
+            const cur = pickCurrency(rng);
+            const fc = cur === FCFA;
+            const budget = fc ? 500 * rint(rng, 4, 10) : 100 * rint(rng, 10, 20);
+            const picks = shuffle(rng, cur.items.filter(([, , hi]) => hi <= (fc ? 1500 : 600))).slice(0, 3);
+            const ps = picks.map(([, lo, hi]) => price(rng, lo, hi, cur.step));
             const s = ps.reduce((a, b) => a + b, 0);
             if (s >= budget) return null;
             const ans = budget - s;
+            const f = cur.fmt;
             return moneyNumeric(
                 seed,
                 index,
                 rng,
-                `Tu as ${fmtEuro(budget)}. Tu achètes 3 articles à ${fmtEuro(ps[0] as number)}, ${fmtEuro(ps[1] as number)} et ${fmtEuro(ps[2] as number)}. Combien te reste-t-il ?`,
+                `Tu as ${f(budget)}. Tu achètes 3 articles à ${f(ps[0] as number)}, ${f(ps[1] as number)} et ${f(ps[2] as number)}. Combien te reste-t-il ?`,
                 ans,
-                `${ps.map(fmtEuro).join(' + ')} = ${fmtEuro(s)} ; ${fmtEuro(budget)} − ${fmtEuro(s)} = ${fmtEuro(ans)}`,
+                `${ps.map(f).join(' + ')} = ${f(s)} ; ${f(budget)} − ${f(s)} = ${f(ans)}`,
                 [s, changeError(budget, s), ans + 100],
+                null,
+                false,
+                cur,
             );
         }
     }
 }
 
 export function generateMoney(level: number, seed: string): GeneratedQuestion[] {
-    return generateUnique(seed, (rng, index) => moneyLevel(seed, index, rng, level));
+    return generateUnique(seed, (rng, index) => {
+        const q = moneyLevel(seed, index, rng, level);
+        return q && q.prompt.length <= 140 ? q : null;
+    });
 }

@@ -22,9 +22,14 @@ function num(s: string): number {
     return Number(s.replace(/[^\d,]/g, '').replace(',', '.'));
 }
 
-/** Valeur d’un nombre, d’une fraction « a/b », d’une heure « 9h05 », d’une durée « 45 min » ou d’une longueur « 1 m 30 cm ». */
+/** « 9 h 05 » → « 9h05 », « 7 h » → « 7h » (forme compacte lue par les vérificateurs). */
+function hm(s: string): string {
+    return s.replace(/(\d+)[\s\u00A0\u202F]h[\s\u00A0\u202F](\d\d)(?!\d)/g, '$1h$2').replace(/(\d+)[\s\u00A0\u202F]h(?![\p{L}\d])/gu, '$1h');
+}
+
+/** Valeur d’un nombre, d’une fraction « a/b », d’une heure « 9 h 05 », d’une durée « 45 min » ou d’une longueur « 1 m 30 cm ». */
 function value(s: string): number {
-    const t = s.trim();
+    const t = hm(s.trim());
     let m = /^(\d+)\/(\d+)$/.exec(t);
     if (m) return Number(m[1]) / Number(m[2]);
     m = /^(\d+)h(\d*)$/.exec(t);
@@ -63,10 +68,10 @@ function quantity(s: string): { dim: string; v: number } | null {
     return dim ? { dim, v } : null;
 }
 
-/** « 1,50 € » → 150 ; « 70 c » → 70 (centimes). */
+/** « 1,50 € » → 150 ; « 70 centimes » → 70 (centimes) ; « 1 500 FCFA » → 1500 (francs). */
 function money(s: string): number {
     const t = s.replace(/\u00A0/g, ' ').trim();
-    if (/ c$/.test(t)) return num(t);
+    if (/ centimes?$/.test(t) || / FCFA$/.test(t)) return num(t);
     return Math.round(num(t) * 100);
 }
 
@@ -82,9 +87,9 @@ type Verdict = boolean | null;
 function arithmetic(q: GeneratedQuestion): Verdict {
     const p = q.prompt
         .replace(/^[^\d?]+(?=[\d?])/u, '')
-        .replace(/\u00A0(€|min)|°/g, '')
+        .replace(/\u00A0(€|FCFA|min)|°/g, '')
         .trim();
-    const ans = num(q.answer.replace(/\u00A0(€|min)|°/g, ''));
+    const ans = num(q.answer.replace(/\u00A0(€|FCFA|min)|°/g, ''));
     const ops: Record<string, (a: number, b: number) => number> = {
         '+': (a, b) => a + b,
         '−': (a, b) => a - b,
@@ -175,7 +180,7 @@ function verifyNumbers(q: GeneratedQuestion): Verdict {
     }
     m = new RegExp(`^${N}\\u00A0% de ${N} = \\?$`).exec(q.prompt);
     if (m) return near((num(m[1] as string) * num(m[2] as string)) / 100, num(q.answer));
-    m = new RegExp(`coûte ${N}\\u00A0€\\. Il y a une remise de ${N}\\u00A0%`).exec(q.prompt);
+    m = new RegExp(`coûte ${N}\\u00A0(?:€|FCFA)\\. Il y a une remise de ${N}\\u00A0%`).exec(q.prompt);
     if (m) return near(num(m[1] as string) * (1 - num(m[2] as string) / 100), num(q.answer));
     m = /^(\S+) = combien de pour cent \?$/.exec(q.prompt);
     if (m) return near(value(m[1] as string) * 100, num(q.answer));
@@ -207,9 +212,9 @@ const minutesOf = (t: string) => value(t);
 
 function verifyTime(q: GeneratedQuestion): Verdict {
     const a = q.asset;
-    const p = q.prompt.replace(/\u00A0/g, ' ');
+    const p = hm(q.prompt).replace(/\u00A0/g, ' ');
     if (a?.type === 'clock' && /Quelle heure indique/.test(p)) {
-        const m = /^(\d+)h(\d*)$/.exec(q.answer);
+        const m = /^(\d+)h(\d*)$/.exec(hm(q.answer));
         if (!m) return false;
         return Number(m[1]) === (a.h % 12 || 12) && Number(m[2] || 0) === a.m;
     }
@@ -273,23 +278,26 @@ function verifyMeasures(q: GeneratedQuestion): Verdict {
 function verifyMoney(q: GeneratedQuestion): Verdict {
     const a = q.asset;
     if (a?.type === 'coins') return a.values.reduce((x, y) => x + y, 0) === money(q.answer);
-    const E = `${N}\\u00A0€`;
+    // Montant complet avec sa monnaie (euro ou franc CFA) : un seul groupe capturant.
+    const E = `(\\d[\\d\\u00A0\\u202F]*(?:,\\d+)?\\u00A0(?:€|FCFA))`;
+    const sameCurrency = (amounts: string[]) => new Set([...amounts, q.answer].map((x) => (/FCFA$/.test(x) ? 'F' : '€'))).size === 1;
     let m = new RegExp(`à ${E} avec un billet de ${E}`).exec(q.prompt);
-    if (m) return money(`${m[2]}\u00A0€`) - money(`${m[1]}\u00A0€`) === money(q.answer);
+    if (m) return sameCurrency([m[1] as string, m[2] as string]) && money(m[2] as string) - money(m[1] as string) === money(q.answer);
     m = new RegExp(`^Tu as ${E}\\. Tu achètes 3 articles à ${E}, ${E} et ${E}`).exec(q.prompt);
     if (m) {
-        const [b, x, y, z] = [m[1], m[2], m[3], m[4]].map((v) => money(`${v}\u00A0€`)) as [number, number, number, number];
-        return b - x - y - z === money(q.answer);
+        const amounts = [m[1], m[2], m[3], m[4]] as string[];
+        const [b, x, y, z] = amounts.map(money) as [number, number, number, number];
+        return sameCurrency(amounts) && b - x - y - z === money(q.answer);
     }
     if (/^Tu achètes .* Combien paies-tu \?$/.test(q.prompt)) {
-        const prices = [...q.prompt.matchAll(new RegExp(`à ${E}`, 'g'))].map((x) => money(`${x[1]}\u00A0€`));
-        return prices.reduce((x, y) => x + y, 0) === money(q.answer);
+        const amounts = [...q.prompt.matchAll(new RegExp(`à ${E}`, 'g'))].map((x) => x[1] as string);
+        return sameCurrency(amounts) && amounts.map(money).reduce((x, y) => x + y, 0) === money(q.answer);
     }
-    m = /^(\d+)\u00A0c = combien d’euros \?$/.exec(q.prompt);
+    m = /^(\d+)\u00A0centimes = combien d’euros \?$/.exec(q.prompt);
     if (m) return Number(m[1]) === money(q.answer);
     m = /^(\d+)\u00A0€ = combien de centimes \?$/.exec(q.prompt);
     if (m) return Number(m[1]) * 100 === money(q.answer);
-    m = /^Combien de pièces de (\d+)\u00A0c faut-il pour faire (\d+)\u00A0€ \?$/.exec(q.prompt);
+    m = /^Combien de pièces de (\d+)\u00A0centimes faut-il pour faire (\d+)\u00A0€ \?$/.exec(q.prompt);
     if (m) return (Number(m[2]) * 100) / Number(m[1]) === num(q.answer);
     if (/Quel panier coûte le (moins|plus) cher/.test(q.prompt)) {
         const totals = [...q.prompt.matchAll(new RegExp(`([A-D]) : ${E} \\+ ${E}`, 'g'))].map((x) => ({
@@ -486,7 +494,9 @@ function verifySym(q: GeneratedQuestion): Verdict {
     if (a?.type !== 'symmetry') return null;
     const expected = AXES[a.figure];
     if (expected === undefined) return null;
-    return /axes? de symétrie|plier/.test(q.prompt) ? q.answer === expected : null;
+    if (!/axes? de symétrie|plier/.test(q.prompt)) return null;
+    // Cercle : « beaucoup » pour les petits, « une infinité » à partir du niveau 10.
+    return expected === 'beaucoup' ? q.answer === 'beaucoup' || q.answer === 'une infinité' : q.answer === expected;
 }
 
 const colOf = (s: string) => s.charCodeAt(0) - 64;
@@ -585,7 +595,8 @@ function verifySuite(q: GeneratedQuestion): Verdict {
 }
 
 function verifyProb(q: GeneratedQuestion): Verdict {
-    const p = q.prompt;
+    // « 1 500 » → « 1500 » pour lire les nombres de l’énoncé.
+    const p = q.prompt.replace(/(\d)[\u00A0\u202F](?=\d{3}(?!\d))/g, '$1');
     const ans = num(q.answer);
     const nums = (p.match(/\d+(?:,\d+)?/g) ?? []).map((x) => num(x));
     const [a = 0, b = 0, c = 0, d = 0] = nums;
@@ -599,7 +610,7 @@ function verifyProb(q: GeneratedQuestion): Verdict {
     if (/reçoit .* puis achète/.test(p)) return a + b - c === ans;
     if (/cahiers à .* chacun et une gomme/.test(p)) return a * b + c === ans;
     if (/Un cahier coûte/.test(p)) {
-        const [x, y] = [...p.matchAll(/(\d+(?:,\d+)?)\u00A0€/g)].map((m) => money(`${m[1]}\u00A0€`));
+        const [x, y] = [...p.matchAll(/(\d+(?:,\d+)?\u00A0(?:€|FCFA))/g)].map((m) => money(m[1] as string));
         return (x as number) + (y as number) === money(q.answer);
     }
     return verifyTime(q) ?? verifyMeasures(q) ?? probLength(q);
@@ -722,19 +733,145 @@ describe('MATH — cas ciblés', () => {
                 }
             }
         }
-    });
+    }, 60_000);
 
-    it('MONEY : montants en euros au format « 1,50 € » ou « 70 c »', () => {
+    it('MONEY : montants au format « 1,50 € », « 70 centimes » ou « 1 500 FCFA », une seule monnaie par question', () => {
+        let fcfa = 0;
         for (let level = 1; level <= 15; level++) {
             for (let s = 0; s < 50; s++) {
                 for (const q of MATH_GENERATORS.MONEY(level, `eur-${s}`)) {
+                    const currencies = new Set<string>();
                     for (const o of q.options) {
-                        if (/€|\d\u00A0c$/.test(o)) expect(o, q.prompt).toMatch(/^(\d{1,3}(\u00A0\d{3})*(,\d{2})?\u00A0€|\d+\u00A0c)$/);
+                        if (/€|FCFA|centime/.test(o)) {
+                            expect(o, q.prompt).toMatch(/^(\d{1,3}(\u00A0\d{3})*(,\d{2})?\u00A0€|\d+\u00A0centimes?|\d{1,3}(\u00A0\d{3})*\u00A0FCFA)$/);
+                            currencies.add(/FCFA/.test(o) ? 'F' : '€');
+                        }
+                        // Francs CFA : montants réalistes (multiples de 25 F), jamais de centimes.
+                        if (/FCFA/.test(o)) expect(num(o) % 25, o).toBe(0);
+                    }
+                    expect(currencies.size, q.prompt).toBeLessThanOrEqual(1);
+                    if (/FCFA/.test(q.prompt)) {
+                        fcfa++;
+                        // L’asset `coins` dessine des euros : jamais de francs CFA avec des pièces.
+                        expect(q.asset?.type, q.prompt).not.toBe('coins');
+                        expect(q.prompt).not.toMatch(/€/);
                     }
                 }
             }
         }
+        expect(fcfa).toBeGreaterThan(100);
+    }, 60_000);
+
+    it('accords : jamais « 1 » suivi d’un nom au pluriel (« 1 crayons », « 1 absents »)', () => {
+        const INVARIABLE = new Set(['fois', 'jus', 'ananas', 'tas', 'pas', 'bras', 'mois', 'prix', 'repas']);
+        for (const code of MATH_CODES) {
+            for (let level = 1; level <= 15; level++) {
+                for (let s = 0; s < 30; s++) {
+                    for (const q of MATH_GENERATORS[code](level, `un-${s}`)) {
+                        for (const t of [q.prompt, q.explanation ?? '', ...q.options]) {
+                            for (const m of t.matchAll(/(?<![\d,\u00A0\u202F])1[ \u00A0\u202F](\p{L}+)/gu)) {
+                                const w = m[1] as string;
+                                expect(w.endsWith('s') && !INVARIABLE.has(w), `${code} L${level} : ${t}`).toBe(false);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }, 60_000);
+
+    it('heures écrites « 7 h », « 9 h 05 » (jamais « 7h » ni « 9h05 »)', () => {
+        for (const code of ['TIME', 'PROB', 'COMP10'] as const) {
+            for (let level = 1; level <= 15; level++) {
+                for (let s = 0; s < 40; s++) {
+                    for (const q of MATH_GENERATORS[code](level, `h-${s}`)) {
+                        for (const t of [q.prompt, q.explanation ?? '', ...q.options]) expect(/\dh(\d|\b)/.test(t), t).toBe(false);
+                    }
+                }
+            }
+        }
+    }, 60_000);
+
+    it('SHAPE_2D / SHAPE_3D : jamais un cas particulier proposé avec sa famille', () => {
+        const FAMILY: Array<[string, string]> = [
+            ['carre', 'rectangle'],
+            ['carre', 'losange'],
+            ['carre', 'parallelogramme'],
+            ['rectangle', 'parallelogramme'],
+            ['losange', 'parallelogramme'],
+            ['parallelogramme', 'trapeze'],
+            ['cercle', 'ellipse'],
+            ['cube', 'pave'],
+        ];
+        for (const code of ['SHAPE_2D', 'SHAPE_3D'] as const) {
+            for (let level = 1; level <= 15; level++) {
+                for (let s = 0; s < 80; s++) {
+                    for (const q of MATH_GENERATORS[code](level, `fam-${s}`)) {
+                        for (const [a, b] of FAMILY) {
+                            if (q.answer !== a && q.answer !== b) continue;
+                            expect(q.options.includes(a) && q.options.includes(b), `${q.prompt} : ${q.options.join(', ')}`).toBe(false);
+                        }
+                    }
+                }
+            }
+        }
+    }, 60_000);
+
+    it('ANGLE « environ » : propositions espacées d’au moins 30°', () => {
+        for (const level of [9, 15]) {
+            for (let s = 0; s < 150; s++) {
+                for (const q of MATH_GENERATORS.ANGLE(level, `env-${s}`)) {
+                    if (!/environ/.test(q.prompt)) continue;
+                    const v = q.options.map(num).sort((x, y) => x - y);
+                    for (let i = 1; i < v.length; i++) expect((v[i] as number) - (v[i - 1] as number), q.options.join(' | ')).toBeGreaterThanOrEqual(30);
+                }
+            }
+        }
     });
+
+    it('SYM : pas de lettre X ; « une infinité » d’axes au niveau 10 et plus', () => {
+        for (let level = 1; level <= 15; level++) {
+            for (let s = 0; s < 80; s++) {
+                for (const q of MATH_GENERATORS.SYM(level, `x-${s}`)) {
+                    if (q.asset?.type === 'symmetry') expect(q.asset.figure).not.toBe('X');
+                    if (level >= 10) expect(q.options).not.toContain('beaucoup');
+                }
+            }
+        }
+    });
+
+    it('TAB L15 et MUL L10 : tables difficiles privilégiées, jamais « 2 × 2 »', () => {
+        for (const [code, level] of [
+            ['TAB', 15],
+            ['MUL', 10],
+        ] as const) {
+            let hard = 0;
+            let total = 0;
+            for (let s = 0; s < 200; s++) {
+                for (const q of MATH_GENERATORS[code](level, `cal-${s}`)) {
+                    const m = /^(\d+|\?) × (\d+|\?) = (\d+|\?)$/.exec(q.prompt.replace(/\u00A0/g, ''));
+                    if (!m) continue;
+                    // Facteur manquant : on le retrouve à partir du produit.
+                    const [x, y] = [m[1], m[2]].map((v) => (v === '?' ? Number(m[3]) / Number(m[1] === '?' ? m[2] : m[1]) : Number(v)));
+                    const f = [x as number, y as number];
+                    expect(f.every((x) => x === 2), q.prompt).toBe(false);
+                    total++;
+                    if (f.some((x) => [6, 7, 8, 9, 12].includes(x))) hard++;
+                }
+            }
+            expect(hard / total, code).toBeGreaterThan(0.6);
+        }
+    });
+
+    it('PROB, MONEY, POURC, COMP10 : des variantes en francs CFA', () => {
+        for (const code of ['PROB', 'MONEY', 'POURC', 'COMP10'] as const) {
+            let n = 0;
+            for (let level = 1; level <= 15; level++) {
+                for (let s = 0; s < 40; s++) for (const q of MATH_GENERATORS[code](level, `cfa-${s}`)) if (/FCFA/.test(q.prompt)) n++;
+            }
+            expect(n, code).toBeGreaterThan(10);
+        }
+    }, 60_000);
 
     it('décimaux écrits avec une virgule, jamais un point', () => {
         for (const code of ['DECI', 'MES', 'POURC', 'COMP10', 'DOUBLE', 'CMP'] as const) {
@@ -746,5 +883,5 @@ describe('MATH — cas ciblés', () => {
                 }
             }
         }
-    });
+    }, 60_000);
 });
