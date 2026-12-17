@@ -100,10 +100,25 @@ function baseHeaders(hasBody: boolean): Record<string, string> {
 
 const UNREACHABLE = new Set([502, 503, 504]);
 
+/**
+ * 502/504 (ou 503 sans erreur applicative) = serveur injoignable. Un 503 métier de l'API
+ * (ex. `EXERCISE_UNAVAILABLE`) prouve au contraire que le serveur répond : on ne bascule pas « Hors ligne ».
+ */
+async function reachableFrom(res: Response): Promise<boolean> {
+    if (!UNREACHABLE.has(res.status)) return true;
+    if (res.status !== 503) return false;
+    const body = (await res
+        .clone()
+        .json()
+        .catch(() => null)) as ErrorBody | null;
+    const code = body?.error?.code;
+    return typeof code === 'string' && code !== 'MAINTENANCE' && code !== 'NETWORK';
+}
+
 async function rawFetch(url: string, init: RequestInit): Promise<Response> {
     try {
         const res = await fetch(url, init);
-        useNetStore.getState().setApiReachable(!UNREACHABLE.has(res.status));
+        useNetStore.getState().setApiReachable(await reachableFrom(res));
         return res;
     } catch (e) {
         if (init.signal?.aborted) throw e;

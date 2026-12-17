@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { Button } from '@ludoskul/ui';
 import { Mascot, type MascotMood } from '../components/Mascot.js';
 import { badgeDef } from '../data/badges.js';
-import type { ActiveSession, CompleteResponse, StopResponse } from '../lib/api/types.js';
+import type { ActiveSession, CompleteResponse } from '../lib/api/types.js';
 import { formatDuration } from '../lib/format.js';
+import type { TrainingResult } from './backend.js';
 import type { LevelStats } from './gameStore.js';
 
 function Panel({ mood, title, children }: { mood: MascotMood; title: string; children: ReactNode }) {
@@ -133,7 +134,7 @@ export function BadgeList({ codes }: { codes: string[] }) {
 
 export function ArcadeFinished({ result, timeMs, onReplay, onRanking, onHome }: { result: CompleteResponse; timeMs: number; onReplay: () => void; onRanking: () => void; onHome: () => void }) {
     const rank = result.ranking?.weekRank;
-    const delta = result.ranking?.delta;
+    const privateRank = result.ranking ? !result.ranking.public : false;
     return (
         <Panel mood="cheer" title="🏆 Exercice terminé !">
             <p className="text-4xl font-black tabular-nums">{result.score.toLocaleString('fr-FR')} pts</p>
@@ -141,10 +142,15 @@ export function ArcadeFinished({ result, timeMs, onReplay, onRanking, onHome }: 
                 <Stat label="Précision" value={`${Math.round(result.accuracy)} %`} />
                 <Stat label="Temps" value={formatDuration(result.timeSpent ? result.timeSpent * 1000 : timeMs)} />
                 <Stat label="XP gagnée" value={`+${result.xpGained.toLocaleString('fr-FR')}`} />
-                <Stat label="Rang de la semaine" value={rank ? `#${rank}` : '—'} />
+                <Stat label={privateRank ? 'Ton rang (privé)' : 'Rang de la semaine'} value={rank ? `#${rank}` : '—'} />
             </div>
-            {rank && delta ? <p className="text-lg font-bold">📈 {delta > 0 ? `+${delta}` : delta} places</p> : null}
-            {!rank ? <p className="text-ink-soft">Ton rang apparaîtra dans le classement d’ici quelques secondes.</p> : null}
+            {result.underReview ? (
+                <p className="text-ink-soft">Ta partie est en cours de vérification : elle rejoindra le classement dès que c’est validé.</p>
+            ) : !rank ? (
+                <p className="text-ink-soft">Ton rang apparaîtra dans le classement d’ici quelques secondes.</p>
+            ) : privateRank ? (
+                <p className="text-ink-soft">Ton profil est privé : ce rang n’est visible que par toi.</p>
+            ) : null}
             <BadgeList codes={result.badges} />
             <div className="flex flex-wrap justify-center gap-2">
                 <Button inGame size="lg" onClick={onReplay}>
@@ -175,7 +181,7 @@ export function TrainingFinished({
     onHome,
     onHelp,
 }: {
-    result: StopResponse;
+    result: TrainingResult;
     level: number;
     timeMs: number;
     maxStreak: number;

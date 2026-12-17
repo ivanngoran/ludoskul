@@ -1,4 +1,31 @@
-import type { ExerciseCategory, ExerciseCode, ExerciseHelp, OptionsKind, QuestionAsset, SessionMode, Subject } from '@ludoskul/shared/catalog';
+import type { OptionsKind, QuestionAsset } from '@ludoskul/shared/catalog';
+import type {
+    abandonResponseSchema,
+    answeredItemSchema,
+    answerArcadeResponseSchema,
+    answerSchema,
+    answerTrainingResponseSchema,
+    badgeItemSchema,
+    completeResponseSchema,
+    createSessionResponseSchema,
+    dailyResponseSchema,
+    exerciseDetailResponseSchema,
+    exerciseListItemSchema,
+    ProgressSyncV1,
+    progressItemSchema,
+    progressSyncResponseSchema,
+    questionsResponseSchema,
+    rankingEntrySchema,
+    rankingMeResponseSchema,
+    rankingMeSchema,
+    rankingPeriodSchema,
+    rankingReportSchema,
+    rankingResponseSchema,
+    sessionStateSchema,
+    statsResponseSchema,
+    stopResponseSchema,
+    trainingLevelResponseSchema,
+} from '@ludoskul/shared';
 
 /** Types des réponses API (contrats 08/08b/16 + compléments du 2026-12-16). Champs optionnels = tolérance. */
 
@@ -33,62 +60,58 @@ export interface OtpSent {
 }
 
 export interface ConfigFlags {
+    /** Historique : vaut false depuis le 2026-12-16 (tout le catalogue est ouvert) — ne masque rien. */
     pilote6?: boolean;
+    allExercises?: boolean;
+    subjects?: string[];
+    daily?: boolean;
     providers?: Partial<Record<'google' | 'apple' | 'email' | 'phone' | 'guest', boolean>>;
     tts?: boolean;
     ranking?: boolean;
     maintenance?: boolean;
 }
 
-export interface ExerciseListItem {
-    code: ExerciseCode;
-    name: string;
-    description?: string;
-    subject?: Subject;
-    category: ExerciseCategory;
-    icon: string;
-    color: string;
-    order: number;
-    isActive?: boolean;
-    bestScoreArcade?: number;
-    maxLevelArcade?: number;
-    trainingQuestions?: number;
-}
+/**
+ * Contrats jeu / classement / progression : types DÉRIVÉS des schémas zod de `@ludoskul/shared`
+ * (`validators/game.ts`, qui fait foi). Import de types uniquement : effacé à la compilation, il ne pèse rien
+ * dans le bundle (le code front importe `@ludoskul/shared/catalog`).
+ */
+type Out<S extends { _output: unknown }> = S['_output'];
 
-export interface ExerciseDetail {
-    code: ExerciseCode;
-    name: string;
-    description: string;
-    levels?: number;
-    questionsPerLevel?: number;
-    timeLimits?: Record<string, number | string>;
-    help?: Partial<ExerciseHelp> | Record<string, unknown> | null;
-}
+export type ExerciseListItem = Out<typeof exerciseListItemSchema>;
+export type ExerciseDetail = Out<typeof exerciseDetailResponseSchema>;
+export type SessionState = Out<typeof sessionStateSchema>;
+export type CreateSessionResponse = Out<typeof createSessionResponseSchema>;
+/** Session non terminée (`GET /api/sessions/active`). */
+export type ActiveSession = SessionState;
+export type AnsweredItem = Out<typeof answeredItemSchema>;
+export type QuestionsResponse = Omit<Out<typeof questionsResponseSchema>, 'questions'> & { questions: QuestionDto[] };
+export type TrainingLevelResponse = Out<typeof trainingLevelResponseSchema>;
+export type AnswerArcadeResponse = Out<typeof answerArcadeResponseSchema>;
+export type AnswerTrainingResponse = Out<typeof answerTrainingResponseSchema>;
+export type AnswerResponse = AnswerArcadeResponse | AnswerTrainingResponse;
+/** Corps de `POST /answers` : `chosen` absent quand le chrono est écoulé (`timedOut: true`). */
+export type AnswerBody = Out<typeof answerSchema>;
+export type CompleteResponse = Out<typeof completeResponseSchema>;
+export type StopResponse = Out<typeof stopResponseSchema>;
+export type AbandonResponse = Out<typeof abandonResponseSchema>;
 
-export interface CreateSessionResponse {
-    sessionId: string;
-    mode: SessionMode;
-    exerciseCode?: ExerciseCode;
-    seedBase?: string;
-    startLevel?: number;
-    level?: number;
-    blockIndex?: number;
-    serverTime?: string;
-}
+export type RankingPeriod = Out<typeof rankingPeriodSchema>;
+export type RankingEntry = Out<typeof rankingEntrySchema>;
+export type RankingMe = Out<typeof rankingMeSchema>;
+export type RankingResponse = Out<typeof rankingResponseSchema>;
+export type RankingMeResponse = Out<typeof rankingMeResponseSchema>;
+export type RankingReportBody = Out<typeof rankingReportSchema>;
 
-export interface ActiveSession {
-    id: string;
-    exerciseCode: ExerciseCode;
-    mode: SessionMode;
-    level: number;
-    blockIndex: number;
-    score: number;
-    streak: number;
-    lives: number;
-    correct: number;
-    total: number;
-}
+export type ProgressItem = Out<typeof progressItemSchema>;
+export type StatsResponse = Out<typeof statsResponseSchema>;
+export type BadgeItem = Out<typeof badgeItemSchema>;
+export type DailyChallenge = Out<typeof dailyResponseSchema>;
+/** Corps de `PUT /api/progress/sync` (format `ludo:v1`, objets stricts). */
+export type SyncBody = ProgressSyncV1;
+export type SyncResponse = Out<typeof progressSyncResponseSchema>;
 
+/** Question telle qu'envoyée par le serveur (jamais la bonne réponse avant envoi, 08-§3). */
 export interface QuestionDto {
     index: number;
     hash: string;
@@ -96,130 +119,6 @@ export interface QuestionDto {
     options: string[];
     asset: QuestionAsset | null;
     optionsKind?: OptionsKind;
-}
-
-export interface QuestionsResponse {
-    mode: SessionMode;
-    level: number;
-    blockIndex?: number;
-    timeLimit: number;
-    indicative?: boolean;
-    seed?: string;
-    lives?: number;
-    questions: QuestionDto[];
-}
-
-export interface AnswerResponse {
-    mode: SessionMode;
-    correct: boolean;
-    points?: number;
-    streak?: number;
-    lives?: number;
-    score?: number;
-    trainingPoints?: number;
-    streakLocal?: number;
-    tip?: string;
-    correctAnswer?: string;
-    explanation?: string;
-}
-
-export interface CompleteResponse {
-    mode: 'ARCADE';
-    score: number;
-    correct: number;
-    total: number;
-    accuracy: number;
-    timeSpent?: number;
-    xpGained: number;
-    badges: string[];
-    ranking: { exerciseCode?: string; weekRank?: number; weekScore?: number; delta?: number } | null;
-}
-
-export interface StopResponse {
-    mode: 'TRAINING';
-    questions: number;
-    accuracy: number;
-    trainingScore: number;
-    xpGained: number;
-    badges: string[];
-}
-
-export interface RankingEntry {
-    rank: number;
-    userId?: string;
-    pseudo: string;
-    avatarId?: string;
-    country?: string | null;
-    score: number;
-    accuracy: number;
-    timeSpent?: number;
-}
-
-export interface RankingMe {
-    rank: number;
-    score: number;
-    accuracy?: number;
-    delta?: number;
-}
-
-export interface RankingResponse {
-    exerciseCode: string;
-    weekStart?: string;
-    entries: RankingEntry[];
-    nextCursor?: string | null;
-    me: RankingMe | null;
-}
-
-export interface RankingAroundResponse {
-    rank: number | null;
-    score?: number;
-    around: RankingEntry[];
-}
-
-export interface ProgressItem {
-    exerciseCode: ExerciseCode;
-    bestScoreArcade?: number;
-    bestAccuracyArcade?: number;
-    maxLevelArcade?: number;
-    totalSessionsArcade?: number;
-    trainingQuestions?: number;
-    trainingAccuracy?: number;
-    trainingLevelsPracticed?: number[];
-    lastPlayed?: string | null;
-}
-
-export interface StatsResponse {
-    totals: {
-        sessionsArcade?: number;
-        questionsTraining?: number;
-        xp?: number;
-        avgAccuracyArcade?: number;
-        avgAccuracyTraining?: number;
-        streakDays?: number;
-    };
-    byExercise?: Array<{ code: string; avgScoreArcade?: number; avgAccuracyTraining?: number }>;
-}
-
-export interface BadgeItem {
-    code: string;
-    name: string;
-    description?: string;
-    xpBonus?: number;
-    icon?: string;
-    requires?: string[];
-    earned: boolean;
-    earnedAt: string | null;
-}
-
-export interface DailyChallenge {
-    date: string;
-    exerciseCode: ExerciseCode;
-    level: number;
-    goal: number;
-    progress: number;
-    done: boolean;
-    rewardXp: number;
-    streakDays: number;
 }
 
 export interface Identity {
@@ -246,9 +145,4 @@ export interface Child {
     level?: number;
     rankingPublic?: boolean;
     progress?: unknown[];
-}
-
-export interface SyncResponse {
-    merged?: boolean;
-    conflicts?: Array<{ scope: string; resolution: 'server' | 'merge' }>;
 }

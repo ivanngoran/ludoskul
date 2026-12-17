@@ -121,6 +121,10 @@ describe('client API', () => {
         mockFetch(() => json(503, {}));
         await expect(apiRequest('/api/x')).rejects.toMatchObject({ code: 'NETWORK' });
         expect(useNetStore.getState().apiReachable).toBe(false);
+        // 503 métier (exercice indisponible) : le serveur répond, on reste en ligne avec son message.
+        mockFetch(() => json(503, { error: { code: 'EXERCISE_UNAVAILABLE', message: 'Cet exercice arrive bientôt !' } }));
+        await expect(apiRequest('/api/sessions', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 503, code: 'EXERCISE_UNAVAILABLE', message: 'Cet exercice arrive bientôt !' });
+        expect(useNetStore.getState().apiReachable).toBe(true);
         mockFetch(() => json(429, {}));
         await expect(apiRequest('/api/x')).rejects.toMatchObject({ code: 'RATE_LIMITED', message: expect.stringMatching(/^Doucement/) });
         expect(useNetStore.getState().apiReachable).toBe(true);

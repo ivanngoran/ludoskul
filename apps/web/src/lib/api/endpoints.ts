@@ -1,7 +1,9 @@
 import type { ExerciseCode, InputMode, SessionMode } from '@ludoskul/shared/catalog';
 import { api, apiRequest } from './client.js';
 import type {
+    AbandonResponse,
     ActiveSession,
+    AnswerBody,
     AnswerResponse,
     AuthUser,
     BadgeItem,
@@ -17,16 +19,20 @@ import type {
     OtpSent,
     ProgressItem,
     QuestionsResponse,
-    RankingAroundResponse,
+    RankingMeResponse,
+    RankingPeriod,
+    RankingReportBody,
     RankingResponse,
     SessionTokens,
     StatsResponse,
     StopResponse,
+    SyncBody,
     SyncResponse,
+    TrainingLevelResponse,
 } from './types.js';
 
 export type OAuthProvider = 'google' | 'apple';
-export type RankingPeriod = 'week' | 'month' | 'all';
+export type { RankingPeriod };
 export type OtpPurpose = 'register' | 'login' | 'link' | 'reset_password' | 'delete_account' | 'merge';
 /** Preuve d'upgrade invité (packages/shared upgradeProofSchema). */
 export type UpgradeProof =
@@ -77,24 +83,23 @@ export const endpoints = {
     stats: () => api.get<StatsResponse>('/api/stats'),
     badges: () => api.get<{ badges: BadgeItem[] }>('/api/badges'),
     exportData: () => api.get<unknown>('/api/export'),
-    sync: (body: { clientProgress: unknown; clientPrefs: unknown; at: string }) => api.put<SyncResponse>('/api/progress/sync', body),
+    /** Sync hors-ligne `ludo:v1` (objets stricts : un champ inconnu = 400). */
+    sync: (body: SyncBody) => api.put<SyncResponse>('/api/progress/sync', body),
     // --- Sessions (08-§3)
     createSession: (body: { exerciseCode: ExerciseCode; mode: SessionMode; level?: number; inputMode: InputMode }) =>
         api.post<CreateSessionResponse>('/api/sessions', body),
     activeSessions: () => api.get<{ sessions: ActiveSession[] }>('/api/sessions/active'),
+    /** Sans `block` : le serveur sert le bloc (entraînement) ou la tentative (arcade) en cours. */
     questions: (id: string, level: number, block?: number) =>
         api.get<QuestionsResponse>(`/api/sessions/${encodeURIComponent(id)}/questions`, { level, block }),
-    trainingLevel: (id: string, level: number) => api.post<{ level: number; blockIndex: number }>(`/api/sessions/${encodeURIComponent(id)}/training-level`, { level }),
-    answer: (
-        id: string,
-        body: { level: number; blockIndex?: number; index: number; questionHash: string; chosen: string; timeMs: number; inputMode: InputMode },
-    ) => api.post<AnswerResponse>(`/api/sessions/${encodeURIComponent(id)}/answers`, body),
+    trainingLevel: (id: string, level: number) => api.post<TrainingLevelResponse>(`/api/sessions/${encodeURIComponent(id)}/training-level`, { level }),
+    answer: (id: string, body: AnswerBody) => api.post<AnswerResponse>(`/api/sessions/${encodeURIComponent(id)}/answers`, body),
     complete: (id: string, assisted = false) => api.post<CompleteResponse>(`/api/sessions/${encodeURIComponent(id)}/complete`, { assisted }),
     stop: (id: string) => api.post<StopResponse>(`/api/sessions/${encodeURIComponent(id)}/stop`, {}),
-    abandon: (id: string) => api.post<{ maxLevel: number; saved: boolean }>(`/api/sessions/${encodeURIComponent(id)}/abandon`, {}),
-    // --- Classement (08-§4)
+    abandon: (id: string) => api.post<AbandonResponse>(`/api/sessions/${encodeURIComponent(id)}/abandon`, {}),
+    // --- Classement (08-§4, 09)
     ranking: (code: ExerciseCode, period: RankingPeriod, limit = 100) => api.get<RankingResponse>(`/api/ranking/${code}`, { period, limit }),
-    rankingMe: (code: ExerciseCode) => api.get<RankingAroundResponse>(`/api/ranking/${code}/me`),
-    report: (code: ExerciseCode, reportedUserId: string, reason: 'pseudo' | 'score') =>
-        api.post<{ received: boolean }>(`/api/ranking/${code}/report`, { reportedUserId, reason }),
+    rankingMe: (code: ExerciseCode, period: RankingPeriod = 'week') => api.get<RankingMeResponse>(`/api/ranking/${code}/me`, { period }),
+    /** Signalement par pseudo (jamais d'identifiant interne exposé). */
+    report: (code: ExerciseCode, body: RankingReportBody) => api.post<{ received: boolean }>(`/api/ranking/${code}/report`, body),
 };

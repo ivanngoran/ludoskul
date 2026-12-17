@@ -12,6 +12,8 @@ import { lastInputMode } from '../lib/inputMode.js';
 import { sounds } from '../lib/sound.js';
 import type { SpeechLang } from '../lib/speech.js';
 import { useSync } from '../stores/syncStore.js';
+import { toast } from '../stores/toastStore.js';
+import { badgeDef } from '../data/badges.js';
 import { FeedbackBar } from './FeedbackBar.js';
 import { readyForArcade, type GameStore } from './gameStore.js';
 import { Hud } from './Hud.js';
@@ -37,7 +39,12 @@ export function GameView({ store, goalLevel, onRestart, onGoOffline }: GameViewP
     const lang: SpeechLang = meta?.subject === 'ANGLAIS' ? 'en-US' : 'fr-FR';
     const arcade = s.mode === 'ARCADE';
     const [quitOpen, setQuitOpen] = useState(false);
-    const [helpOpen, setHelpOpen] = useState(false);
+    const [helpOpen, setHelpOpenState] = useState(false);
+    const setHelpOpen = (open: boolean) => {
+        // Compteur local d'ouvertures d'aide (badge CURIOUS), envoyé à la synchronisation.
+        if (open) useSync.getState().countHelpOpen();
+        setHelpOpenState(open);
+    };
     const [levelOpen, setLevelOpen] = useState(false);
     const [confetti, setConfetti] = useState(0);
     const [bigConfetti, setBigConfetti] = useState(0);
@@ -67,6 +74,15 @@ export function GameView({ store, goalLevel, onRestart, onGoOffline }: GameViewP
         const id = window.setTimeout(() => store.getState().next(), delay);
         return () => window.clearTimeout(id);
     }, [s.phase, s.feedback, arcade, store]);
+
+    // Badges gagnés en cours de partie : petit toast discret.
+    useEffect(() => {
+        if (!s.newBadges.length) return;
+        for (const code of store.getState().takeBadges()) {
+            const b = badgeDef(code);
+            toast(`${b.emoji} Badge gagné : ${b.name}`, 'success');
+        }
+    }, [s.newBadges, store]);
 
     useEffect(() => {
         if (s.phase === 'levelDone') sounds.levelUp();
