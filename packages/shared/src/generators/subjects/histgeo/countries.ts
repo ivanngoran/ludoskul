@@ -54,7 +54,7 @@ export const COUNTRIES: readonly Country[] = [
     c('la Mauritanie', 'Nouakchott', 'Afrique', 3),
     c('le Tchad', 'N’Djamena', 'Afrique', 3),
     c('la Centrafrique', 'Bangui', 'Afrique', 3),
-    c('le Congo', 'Brazzaville', 'Afrique', 3, { note: 'Brazzaville fait face à Kinshasa, de l’autre côté du fleuve Congo.' }),
+    c('la République du Congo', 'Brazzaville', 'Afrique', 3, { note: 'On dit aussi Congo-Brazzaville ; la ville fait face à Kinshasa, de l’autre côté du fleuve.' }),
     c('le Rwanda', 'Kigali', 'Afrique', 3),
     c('l’Ouganda', 'Kampala', 'Afrique', 3),
     c('l’Angola', 'Luanda', 'Afrique', 3),
@@ -76,7 +76,7 @@ export const COUNTRIES: readonly Country[] = [
     c('l’Érythrée', 'Asmara', 'Afrique', 4),
     c('le Lesotho', 'Maseru', 'Afrique', 4),
     c('les Comores', 'Moroni', 'Afrique', 4),
-    c('Maurice', 'Port-Louis', 'Afrique', 4),
+    c('l’île Maurice', 'Port-Louis', 'Afrique', 4),
     c('les Seychelles', 'Victoria', 'Afrique', 4),
     // Europe
     c('la France', 'Paris', 'Europe', 1),
@@ -153,7 +153,7 @@ export const COUNTRIES: readonly Country[] = [
     c('Haïti', 'Port-au-Prince', 'Amérique', 3),
     c('l’Équateur', 'Quito', 'Amérique', 4),
     c('l’Uruguay', 'Montevideo', 'Amérique', 4),
-    c('le Paraguay', 'Asuncion', 'Amérique', 4),
+    c('le Paraguay', 'Asunción', 'Amérique', 4),
     c('la Jamaïque', 'Kingston', 'Amérique', 4),
     c('le Costa Rica', 'San José', 'Amérique', 4),
     c('le Nicaragua', 'Managua', 'Amérique', 4),
@@ -179,6 +179,7 @@ export function inCountry(name: string): string {
     if (name.startsWith('le ')) return `au ${name.slice(3)}`;
     if (name.startsWith('les ')) return `aux ${name.slice(4)}`;
     if (name.startsWith('la ')) return `en ${name.slice(3)}`;
+    if (name.startsWith('l’île ')) return `à ${name}`;
     if (name.startsWith('l’')) return `en ${name.slice(2)}`;
     return `à ${name}`;
 }
