@@ -55,7 +55,7 @@ const WORDS: readonly Word[] = [
     w('sock', 'la chaussette', '🧦', 'clothes', 2),
     w('pencil', 'le crayon', '✏️', 'school', 2),
     w('scissors', 'les ciseaux', '✂️', 'school', 2),
-    w('schoolbag', 'le cartable', '🎒', 'school', 2),
+    w('school bag', 'le cartable', '🎒', 'school', 2),
     w('computer', 'l’ordinateur', '💻', 'school', 2),
     w('bus', 'le bus', '🚌', 'transport', 2, true),
     w('train', 'le train', '🚆', 'transport', 2, true),
@@ -113,15 +113,30 @@ const WORDS: readonly Word[] = [
     w('snail', 'l’escargot', '🐌', 'wild2', 4),
 ];
 
+/**
+ * Paires trop proches pour servir de distracteur l’une à l’autre : l’image ou le sens
+ * de l’une convient aussi à l’autre (un nuage de pluie, un canard qui est un oiseau…).
+ */
+const CONFUSABLE: readonly (readonly [string, string])[] = [
+    ['cloud', 'rain'],
+    ['bird', 'duck'],
+    ['island', 'beach'],
+    ['mountain', 'volcano'],
+];
+
+const confusable = (a: string, b: string): boolean => CONFUSABLE.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
 function rotate<T>(list: readonly T[], start: number): T[] {
     const s = list.length === 0 ? 0 : start % list.length;
     return [...list.slice(s), ...list.slice(0, s)];
 }
 
+export { CONFUSABLE as EN_CONFUSABLE };
+
 export const enWordsItems = lazy((): Item[] => {
     const out: Item[] = [];
     WORDS.forEach((word, i) => {
-        const peers = WORDS.filter((o) => o.cat === word.cat && o !== word);
+        const peers = WORDS.filter((o) => o.cat === word.cat && o !== word && !confusable(o.en, word.en));
         const en = rotate(
             peers.map((o) => o.en),
             i,

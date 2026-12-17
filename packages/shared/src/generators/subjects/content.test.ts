@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SubjectExtraCode } from '../../types/index.js';
 import type { Item } from './bank.js';
-import { SUBJECT_BANKS, SUBJECT_GENERATORS } from './index.js';
+import { EN_CONFUSABLE } from './anglais/words.js';
+import { SUBJECT_BANKS, SUBJECT_GENERATORS, SUBJECT_HELP } from './index.js';
 
 function bank(code: SubjectExtraCode): readonly Item[] {
     const load = SUBJECT_BANKS[code];
@@ -47,7 +48,7 @@ describe('contenus ciblés', () => {
         expectAnswer('CONJ', 'Imparfait : nous ___ (chanter)', 'chantions');
         expectAnswer('CONJ', 'Passé composé : nous ___ (chanter)', 'avons chanté');
         expectAnswer('CONJ', 'Présent : nous ___ (être)', 'sommes');
-        expectAnswer('CONJ', 'Présent : je ___ (être)', 'suis');
+        expectAnswer('CONJ', 'Présent : je/j’ ___ (être)', 'suis');
     });
 
     it('HOMO : « ils sont » contre « son »', () => {
@@ -75,7 +76,7 @@ describe('contenus ciblés', () => {
         );
         expectAnswer(
             'HIST',
-            'En 1994, l’élection de Nelson Mandela à la présidence. C’était en quel siècle ?',
+            'En 1994, l’élection de Nelson Mandela à la présidence. C’était à quel siècle ?',
             'au XXe siècle',
         );
     });
@@ -116,5 +117,90 @@ describe('règles transverses', () => {
             for (const q of gen(15, `seed-${seed}`)) if (!easy.has(q.prompt)) advanced++;
         }
         expect(advanced).toBeGreaterThan(100);
+    });
+});
+
+/** Mots en -s ou -x au singulier. */
+const SINGULAR_S = new Set(['fois', 'mois', 'pays', 'souris', 'corps', 'bras', 'repas', 'jus', 'temps', 'cours', 'prix', 'choix', 'voix', 'noix', 'croix', 'nez', 'dos', 'os', 'riz', 'is', 'was', 'has', 'plus', 'puis', 'kilomètres-heure']);
+
+describe('non-régression : relecture pédagogique', () => {
+    const texts = (item: Item): string[] => [item.prompt, item.answer, item.explanation ?? '', ...item.distractors];
+
+    it.each(ALL_CODES)('%s : pas de « 1 » suivi d’un pluriel, ni d’espaces fautives', (code) => {
+        for (const item of bank(code)) {
+            for (const t of texts(item)) {
+                for (const m of t.matchAll(/(?<![\d,.])(?<!\d )\b1 ([a-zàâçéèêëîïôûù’-]+)/giu)) {
+                    const w = (m[1] ?? '').toLowerCase();
+                    expect(/[sx]$/.test(w) && !SINGULAR_S.has(w), `« 1 ${w} » : ${t}`).toBe(false);
+                }
+                expect(/ {2}/.test(t), t).toBe(false);
+                expect(/ ,/.test(t), t).toBe(false);
+            }
+        }
+    });
+
+    it('CONJ et ALPHA : pas de notation phonétique [j] pour le son « je »', () => {
+        for (const code of ['CONJ', 'ALPHA'] as const) {
+            for (const item of bank(code)) for (const t of texts(item)) expect(t.includes('[j]'), t).toBe(false);
+        }
+    });
+
+    it('HOMO : « ça » dans une phrase sans ambiguïté avec « sa »', () => {
+        expectAnswer('HOMO', 'Complète : Ne touche pas, ___ brûle !', 'ça');
+    });
+
+    it('ACCORD : « madame » au pluriel', () => {
+        expectAnswer('ACCORD', 'Quel est le pluriel de « madame » ?', 'mesdames');
+    });
+
+    it('GRAM, ANIMAL, PLANT : explications justes et accordées', () => {
+        for (const item of bank('GRAM')) {
+            if (/c’est le sujet\.$/.test(item.explanation ?? '')) expect(item.explanation).toMatch(/fait l’action ou c’est de lui qu’on parle/);
+        }
+        for (const item of bank('ANIMAL')) expect(item.explanation ?? '', item.prompt).not.toMatch(/^La .* : il mange/);
+        for (const item of bank('PLANT')) expect(item.explanation ?? '', item.prompt).not.toMatch(/on mange feuille|c’est des/);
+    });
+
+    it('HIST : questions de siècle et cinématographe', () => {
+        expectAnswer('HIST', 'Quels frères ont inventé le cinématographe en 1895 ?', 'les frères Lumière');
+        const kheops = bank('HIST').find((i) => i.family === 'chronologie' && i.answer.includes('Khéops'));
+        expect(kheops?.explanation).toContain('date d’environ 2560 av. J.-C.');
+        for (const item of bank('HIST')) {
+            expect(item.prompt.includes('en quel siècle'), item.prompt).toBe(false);
+            expect(item.explanation ?? '', item.prompt).not.toMatch(/date de vers|\.\.$/);
+        }
+    });
+
+    it('CAPITAL, WORLD, CIVIC : formulations précisées', () => {
+        expectAnswer('CAPITAL', 'Quelle est la capitale de la République du Congo ?', 'Brazzaville');
+        expectAnswer('CAPITAL', 'Quelle est la capitale de l’île Maurice ?', 'Port-Louis');
+        expectAnswer('CAPITAL', 'Quelle est la capitale du Paraguay ?', 'Asunción');
+        expectAnswer('CIVIC', 'Quel parc ivoirien, inscrit au patrimoine mondial, abrite des chimpanzés et des hippopotames pygmées ?', 'le parc national de Taï');
+        expectAnswer('CIVIC', 'Quelles sont les deux chambres du Parlement ivoirien ?', 'l’Assemblée nationale et le Sénat');
+        expectAnswer('CIVIC', 'En quelle année la Constitution actuelle de la Côte d’Ivoire a-t-elle été adoptée ?', '2016');
+        const help = SUBJECT_HELP.CAPITAL;
+        expect(help?.rule).not.toMatch(/gouvernement/);
+        for (const item of bank('WORLD')) expect(item.prompt, item.prompt).not.toMatch(/siège le gouvernement/);
+    });
+
+    it('anglais : pas de paire confondable en distracteur, heures sans emoji trompeur', () => {
+        const words = bank('EN_WORDS');
+        for (const [a, b] of EN_CONFUSABLE) {
+            for (const item of words) {
+                if (item.answer === a) expect(item.distractors, item.prompt).not.toContain(b);
+                if (item.answer === b) expect(item.distractors, item.prompt).not.toContain(a);
+            }
+        }
+        for (const item of bank('EN_BASICS')) {
+            if (/quarter/.test(item.prompt)) expect(item.emoji, item.prompt).toBeUndefined();
+            const n = /^Comment s’écrit correctement (\d+)/.exec(item.prompt)?.[1];
+            // « correctement » seulement quand les leurres sont des fautes d’orthographe.
+            if (n) expect(['13', '15', '40'], item.prompt).toContain(n);
+            expect(item.distractors, item.prompt).not.toContain('tree');
+        }
+        expectAnswer('EN_BASICS', 'Comment dit-on 42 en anglais ?', 'forty-two');
+        expectAnswer('EN_BASICS', 'Comment dit-on « aujourd’hui » en anglais ?', 'today');
+        expect(find('EN_BASICS', 'Comment dit-on « aujourd’hui » en anglais ?').band).toBe(2);
+        expectAnswer('EN_PHRASE', 'Complète : I have a new bike. ___ colour is red.', 'Its');
     });
 });

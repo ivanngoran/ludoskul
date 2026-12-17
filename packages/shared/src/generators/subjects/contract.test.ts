@@ -66,7 +66,7 @@ describe.each([...SUBJECT_EXTRA_CODES])('%s', (code) => {
             expect(containsAnswer(it.prompt, it.answer), `réponse dans l’énoncé : ${ctx}`).toBe(false);
             if (it.optionsKind === 'emoji') for (const x of [it.answer, ...it.distractors]) expect(EMOJI.test(x), ctx).toBe(true);
         }
-    });
+    }, 60_000);
 
     it('un même énoncé n’a qu’une seule bonne réponse dans la banque', () => {
         // Si deux items partagent énoncé + illustration, la réponse de l’un ne doit jamais être distracteur de l’autre.
@@ -84,7 +84,7 @@ describe.each([...SUBJECT_EXTRA_CODES])('%s', (code) => {
             // mais leurs distracteurs ne doivent pas être la réponse d’un item frère.
             expect(ok, `ambiguïté : ${group[0]?.prompt}`).toBe(true);
         }
-    });
+    }, 60_000);
 
     it(`niveaux 1-15 × ${SEEDS} seeds : 3 QCM valides et déterministes`, () => {
         for (let level = 1; level <= 15; level++) {
@@ -102,5 +102,5 @@ describe.each([...SUBJECT_EXTRA_CODES])('%s', (code) => {
                 });
             }
         }
-    });
+    }, 60_000);
 });

@@ -2,7 +2,9 @@
  * Formats d'affichage FR des générateurs maths (06b-§3 « nombres propres »).
  * - Décimaux à la française (virgule), 2 décimales max, sans zéro inutile (1,5 et pas 1,50).
  * - Milliers séparés par une espace insécable (3 402).
- * - Euros : centimes entiers en interne, affichage « 3 € » ou « 1,50 € ».
+ * - Euros : centimes entiers en interne, affichage « 3 € » ou « 1,50 € » ; « 70 centimes » sous 1 €.
+ * - Francs CFA : francs entiers, affichage « 1 500 FCFA ».
+ * - Heures « 7 h », « 9 h 05 » (espaces insécables), durées « 45 min », « 1 h 30 ».
  */
 import type { Rng } from '../rng.js';
 
@@ -40,8 +42,11 @@ export function fmtEuro(cents: number): string {
     return cents % 100 === 0 ? `${fmtInt(cents / 100)}${NBSP}€` : `${fmtUnits(cents, 2, true)}${NBSP}€`;
 }
 
-/** Centimes → « 70 c » (niveaux « centimes » de MONEY). */
-export const fmtCents = (c: number): string => `${c}${NBSP}c`;
+/** Centimes → « 70 centimes », « 1 centime » (niveaux « centimes » de MONEY). */
+export const fmtCents = (c: number): string => `${c}${NBSP}centime${Math.abs(c) > 1 ? 's' : ''}`;
+
+/** Francs CFA (entiers) → « 1 500 FCFA ». */
+export const fmtFcfa = (f: number): string => `${fmtInt(f)}${NBSP}FCFA`;
 
 /** Pourcentage → « 25 % ». */
 export const fmtPct = (p: number): string => `${p}${NBSP}%`;
@@ -49,9 +54,9 @@ export const fmtPct = (p: number): string => `${p}${NBSP}%`;
 /** Angle → « 90° ». */
 export const fmtDeg = (d: number): string => `${d}°`;
 
-/** Heure → « 3h », « 9h05 ». */
+/** Heure → « 3 h », « 9 h 05 » (espaces insécables). */
 export function fmtHM(h: number, m: number): string {
-    return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
+    return m === 0 ? `${h}${NBSP}h` : `${h}${NBSP}h${NBSP}${String(m).padStart(2, '0')}`;
 }
 
 /** Heure depuis minutes depuis minuit (modulo 24 h). */
@@ -60,7 +65,7 @@ export function fmtClockMinutes(total: number): string {
     return fmtHM(Math.floor(t / 60), t % 60);
 }
 
-/** Durée → « 45 min », « 2h », « 1h30 ». */
+/** Durée → « 45 min », « 2 h », « 1 h 30 ». */
 export function fmtDuration(min: number): string {
     if (min < 60) return `${min}${NBSP}min`;
     return fmtHM(Math.floor(min / 60), min % 60);

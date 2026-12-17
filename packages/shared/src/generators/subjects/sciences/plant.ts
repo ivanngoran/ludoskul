@@ -43,21 +43,31 @@ const EATEN: readonly (readonly [string, string, Band, string?])[] = [
 /** Produits que l’on boit ou qui parfument : « utilise » plutôt que « mange ». */
 const USED = new Set(['le thé', 'le café', 'la vanille', 'le clou de girofle']);
 
+/** Ce que l’on mange, pour l’explication « Dans la salade, on mange les feuilles. » */
 const WHY_PART: Record<string, string> = {
-    'la racine': 'pousse sous la terre : c’est une racine',
-    'la tige': 'est une tige',
-    'la feuille': 'est faite de feuilles',
-    'la fleur': 'est une fleur (ou des boutons de fleurs)',
-    'le fruit': 'contient des graines : c’est un fruit',
-    'la graine': 'est une graine',
-    'le tubercule': 'est un tubercule, une tige souterraine gonflée de réserves',
-    'le bulbe': 'est un bulbe, fait de feuilles serrées gorgées de réserves',
+    'la racine': 'la racine, qui pousse sous la terre',
+    'la tige': 'la tige',
+    'la feuille': 'les feuilles',
+    'la fleur': 'la fleur (ou des boutons de fleurs)',
+    'le fruit': 'le fruit, qui contient les graines',
+    'la graine': 'la graine',
+    'le tubercule': 'le tubercule, une tige souterraine gonflée de réserves',
+    'le bulbe': 'le bulbe, fait de feuilles serrées gorgées de réserves',
+};
+
+/**
+ * Distracteurs à éviter car en partie vrais : le tubercule est une tige (pomme de terre),
+ * le bulbe est fait de feuilles (oignon, ail).
+ */
+const NOT_WRONG: Record<string, readonly string[]> = {
+    'le tubercule': ['la tige'],
+    'le bulbe': ['la feuille'],
 };
 
 function eatenItems(): Item[] {
     return EATEN.map(([food, part, band, emoji], i) => {
         const verb = USED.has(food) ? 'utilise-t-on' : 'mange-t-on';
-        const pool = PARTS.filter((p) => p !== part);
+        const pool = PARTS.filter((p) => p !== part && !(NOT_WRONG[part] ?? []).includes(p));
         const start = i % pool.length;
         const distractors = [...pool.slice(start), ...pool.slice(0, start)];
         const item: Item = {
@@ -66,7 +76,7 @@ function eatenItems(): Item[] {
             prompt: `Quelle partie de la plante ${verb} dans ${food} ?`,
             answer: part,
             distractors,
-            explanation: `Ce que l’on ${verb.replace('-t-on', '')} dans ${food} ${WHY_PART[part] ?? ''}.`,
+            explanation: `Dans ${food}, on ${verb.replace('-t-on', '')} ${WHY_PART[part] ?? part}.`,
         };
         if (emoji) item.emoji = emoji;
         return item;
@@ -242,7 +252,7 @@ const BAND_3 = rows(3, 'botanique', [
 const BAND_4 = rows(4, 'biologie', [
     ['Quel est l’arbre le plus haut du monde ?', 'le séquoia', 'le baobab|le chêne|le palmier', 'Un séquoia de Californie dépasse 115 mètres.', '🌲'],
     ['Comment le fraisier se multiplie-t-il sans graines ?', 'par des stolons', 'par des bulbes|par des spores|par des cônes', 'Les stolons sont des tiges qui rampent et forment de nouveaux pieds.', '🍓'],
-    ['De quelle famille de plantes la vanille est-elle le fruit ?', 'une orchidée', 'un palmier|un cactus|un chêne', 'Le vanillier est une orchidée grimpante.'],
+    ['De quelle plante la vanille est-elle le fruit ?', 'd’une orchidée (le vanillier)', 'd’un palmier|d’un cactus|d’un chêne', 'Le vanillier est une orchidée grimpante : sa gousse est la vanille.'],
     ['Que produit la photosynthèse ?', 'des sucres et du dioxygène', 'du sel et de l’azote|du pétrole et de l’eau|des protéines et du dioxyde de carbone', 'Eau + dioxyde de carbone + lumière donnent sucres et dioxygène.'],
     ['Dans quelles parties des cellules végétales a lieu la photosynthèse ?', 'les chloroplastes', 'les noyaux|les globules rouges|les neurones', 'Les chloroplastes contiennent la chlorophylle.'],
     ['Par quels petits orifices les gaz entrent-ils dans les feuilles ?', 'les stomates', 'les racines|les pétales|les étamines', 'Les stomates s’ouvrent et se ferment sous la feuille.'],

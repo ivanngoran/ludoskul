@@ -206,7 +206,7 @@ const FAMILIES: readonly Family[] = [
             ['Awa mange ___ banane.', 'sa'],
             ['Je n’aime pas ___.', 'ça'],
             ['Papa lave ___ voiture.', 'sa'],
-            ['C’est ___ qui me fait rire.', 'ça'],
+            ['Ne touche pas, ___ brûle !', 'ça'],
         ],
     },
     {

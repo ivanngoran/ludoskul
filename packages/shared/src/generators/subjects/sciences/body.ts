@@ -77,7 +77,7 @@ const FACTS_1 = rows(1, 'sante', [
     ['Que respire-t-on pour vivre ?', 'de l’air', 'de l’eau|du sable|de la fumée', 'Nos poumons prennent l’oxygène de l’air.'],
     ['Pourquoi fait-on du sport ?', 'pour garder un corps en bonne santé', 'pour avoir mal|pour grossir|pour moins dormir', 'Le sport renforce les muscles, le cœur et les os.', '⚽'],
     ['Que contient le lait qui est bon pour les os ?', 'du calcium', 'du sucre|du sel|du sable', 'Le calcium du lait aide les os et les dents à être solides.', '🥛'],
-    ['Pourquoi met-on la main devant la bouche en toussant ?', 'pour ne pas transmettre les microbes', 'pour avoir chaud|pour parler plus fort|pour se cacher', 'Tousser dans son coude ou sa main protège les autres.'],
+    ['Pourquoi tousse-t-on dans son coude ?', 'pour ne pas transmettre les microbes', 'pour avoir chaud|pour parler plus fort|pour se cacher', 'Tousser dans son coude protège les autres, et les mains restent propres.'],
     ['Que se passe-t-il quand on a de la fièvre ?', 'la température du corps monte', 'les cheveux poussent|les dents tombent|le cœur s’arrête', 'La fièvre aide le corps à combattre une maladie.', '🌡️'],
 ]);
 

@@ -60,7 +60,7 @@ function centuryItems(): Item[] {
         return {
             band: year >= 1700 ? 3 : 4,
             family: 'siecle',
-            prompt: `${label.charAt(0).toUpperCase()}${label.slice(1)}, ${what}. C’était en quel siècle ?`,
+            prompt: `${label.charAt(0).toUpperCase()}${label.slice(1)}, ${what}. C’était à quel siècle ?`,
             answer: centuryLabel(c),
             distractors: others.map(centuryLabel),
             explanation: `Les années ${(c - 1) * 100 + 1} à ${c * 100} forment le ${roman(c)}${c === 1 ? 'er' : 'e'} siècle.`,
@@ -78,13 +78,14 @@ function oldestItems(): Item[] {
         const picked = [later[0], later[step], later[Math.min(later.length - 1, step * 2)]].filter((x) => x !== undefined);
         const distractors = [...new Set(picked.map(([w]) => w))];
         if (distractors.length < 3) return;
+        const when = label.startsWith('vers ') ? `d’environ ${label.slice(5)}` : `de ${label.replace(/^en /, '')}`;
         out.push({
             band: 4,
             family: 'chronologie',
             prompt: 'Lequel de ces événements est le plus ancien ?',
             answer: what,
             distractors,
-            explanation: `${what.charAt(0).toUpperCase()}${what.slice(1)} date de ${label.replace(/^(en|vers) /, '')}.`,
+            explanation: `${what.charAt(0).toUpperCase()}${what.slice(1)} date ${when}${when.endsWith('.') ? '' : '.'}`,
             relative: true,
         });
     });
@@ -195,7 +196,7 @@ const BAND_2 = rows(2, 'periodes', [
     ['Quel événement de 1789 rappelle la fête nationale française du 14 juillet ?', 'la prise de la Bastille', 'la découverte de l’Amérique|le sacre de Charlemagne|la fin de la Seconde Guerre mondiale', 'La Bastille était une prison, symbole du pouvoir du roi.'],
     ['Quel navigateur a atteint l’Amérique en 1492 ?', 'Christophe Colomb', 'Vasco de Gama|Magellan|Marco Polo', 'Il pensait être arrivé en Inde.', '⛵'],
     ['Qui a inventé l’imprimerie à caractères mobiles en Europe ?', 'Gutenberg', 'Léonard de Vinci|Louis Pasteur|Thomas Edison', 'Grâce à l’imprimerie, les livres se sont multipliés.'],
-    ['Qui ont inventé le cinématographe en 1895 ?', 'les frères Lumière', 'les frères Wright|les frères Montgolfier|les frères Grimm', 'Leur premier film montre la sortie d’une usine.', '🎬'],
+    ['Quels frères ont inventé le cinématographe en 1895 ?', 'les frères Lumière', 'les frères Wright|les frères Montgolfier|les frères Grimm', 'Leur premier film montre la sortie d’une usine.', '🎬'],
     ['En 1903, quels frères américains ont fait voler un avion à moteur ?', 'les frères Wright', 'les frères Lumière|les frères Montgolfier|les frères Grimm', 'Le premier vol a duré 12 secondes.', '✈️'],
     ['Quel empereur a été couronné en l’an 800 ?', 'Charlemagne', 'Napoléon Ier|Louis XIV|Jules César', 'Charlemagne régnait sur une grande partie de l’Europe.'],
     ['Qui a lutté contre l’apartheid avant de devenir président de l’Afrique du Sud ?', 'Nelson Mandela', 'Kwame Nkrumah|Léopold Sédar Senghor|Félix Houphouët-Boigny', 'Il a été élu président en 1994.'],

@@ -70,7 +70,7 @@ export const SUBJECT_HELP: Partial<Record<SubjectExtraCode, ExerciseHelp>> = {
     },
     ACCORD: {
         rule: 'Le déterminant et l’adjectif s’accordent avec le nom : au féminin, on ajoute souvent -e ; au pluriel, on ajoute souvent -s. Le verbe s’accorde avec son sujet.',
-        examples: ['un petit chat → une petite chatte', 'des fleurs rouges', 'Les enfants jouent.'],
+        examples: ['un ami poli → une amie polie', 'des fleurs rouges', 'Les enfants jouent.'],
         tip: 'Cherche le nom, puis regarde s’il est masculin ou féminin, singulier ou pluriel.',
     },
     ALPHA: {
@@ -104,9 +104,9 @@ export const SUBJECT_HELP: Partial<Record<SubjectExtraCode, ExerciseHelp>> = {
         tip: 'Racines en bas, feuilles vers la lumière, fleurs puis fruits.',
     },
     CAPITAL: {
-        rule: 'La capitale est la ville où se trouvent le gouvernement et les grandes institutions d’un pays. Ce n’est pas toujours la plus grande ville du pays.',
-        examples: ['Côte d’Ivoire → Yamoussoukro', 'Sénégal → Dakar', 'France → Paris', 'Canada → Ottawa (et non Toronto)'],
-        tip: 'Méfie-toi des très grandes villes : Abidjan, Lagos ou New York ne sont pas des capitales.',
+        rule: 'La capitale est la ville choisie officiellement comme centre politique d’un pays. Ce n’est pas toujours la plus grande ville : la capitale économique peut être ailleurs.',
+        examples: ['Côte d’Ivoire → Yamoussoukro (Abidjan est la capitale économique)', 'Sénégal → Dakar', 'France → Paris', 'Canada → Ottawa (et non Toronto)'],
+        tip: 'Méfie-toi des très grandes villes : Lagos n’est pas la capitale du Nigeria (c’est Abuja), ni New York celle des États-Unis.',
     },
     WORLD: {
         rule: 'La Terre compte cinq océans et, le plus souvent, on compte six continents : l’Afrique, l’Amérique, l’Asie, l’Europe, l’Océanie et l’Antarctique. Une carte aide à repérer les pays, les fleuves et les montagnes.',
@@ -115,12 +115,12 @@ export const SUBJECT_HELP: Partial<Record<SubjectExtraCode, ExerciseHelp>> = {
     },
     HIST: {
         rule: 'L’histoire raconte le passé dans l’ordre. On compte les années en siècles : un siècle dure cent ans. Les grandes personnes du passé ont changé la vie de leur pays ou du monde.',
-        examples: ['L’an 1950 est au 20e siècle.', 'Soundiata Keïta a fondé l’empire du Mali.', 'Nelson Mandela a lutté contre l’apartheid.'],
-        tip: 'Pour le siècle, prends les deux premiers chiffres et ajoute 1 : 1789 → 18e siècle. Mais 1900 est encore au 19e siècle.',
+        examples: ['L’an 1950 est au XXe siècle.', 'Soundiata Keïta a fondé l’empire du Mali.', 'Nelson Mandela a lutté contre l’apartheid.'],
+        tip: 'Pour le siècle, prends les deux premiers chiffres et ajoute 1 : 1789 → XVIIIe siècle. Mais 1900 est encore au XIXe siècle.',
     },
     CIVIC: {
         rule: 'Vivre ensemble, c’est respecter des règles, les autres et l’environnement. Chaque pays a ses symboles, sa devise et ses institutions. Les enfants ont aussi des droits, protégés par une convention internationale.',
-        examples: ['On lève la main pour parler en classe.', 'En France, le 18 appelle les pompiers.', 'La devise de la Côte d’Ivoire est « Union, Discipline, Travail ».'],
+        examples: ['On lève la main pour parler en classe.', 'En France, le 18 appelle les pompiers.', 'La devise de la Côte d’Ivoire est « Union – Discipline – Travail ».'],
         tip: 'En cas d’urgence, le 112 fonctionne dans tous les pays de l’Union européenne.',
     },
     EN_WORDS: {

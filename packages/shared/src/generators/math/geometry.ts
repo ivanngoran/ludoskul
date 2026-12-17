@@ -46,8 +46,8 @@ const SHAPE_2D_HINT: Record<string, string> = {
     triangle: '3 côtés',
     rectangle: '4 angles droits, côtés opposés égaux',
     losange: '4 côtés égaux, pas forcément d’angle droit',
-    trapeze: '4 côtés dont 2 seulement sont parallèles',
-    parallelogramme: 'côtés opposés parallèles, sans angle droit',
+    trapeze: '4 côtés, dont 2 côtés opposés parallèles',
+    parallelogramme: '2 paires de côtés opposés parallèles',
     pentagone: '5 côtés',
     hexagone: '6 côtés',
     octogone: '8 côtés',
@@ -67,6 +67,21 @@ const CONFUSABLE_2D: Record<string, string[]> = {
     octogone: ['decagone', 'hexagone'],
     decagone: ['octogone'],
     triangle: ['trapeze', 'losange'],
+};
+
+/**
+ * Familles de figures : un cas particulier appartient aussi à sa famille (un carré est un rectangle, un losange,
+ * un parallélogramme et un trapèze ; un cercle est une ellipse particulière). Ces figures ne sont jamais proposées
+ * ensemble quand l’une est la cible : la consigne aurait deux bonnes réponses.
+ */
+const FAMILY_2D: Record<string, string[]> = {
+    carre: ['rectangle', 'losange', 'parallelogramme', 'trapeze'],
+    rectangle: ['carre', 'parallelogramme', 'trapeze'],
+    losange: ['carre', 'parallelogramme', 'trapeze'],
+    parallelogramme: ['carre', 'rectangle', 'losange', 'trapeze'],
+    trapeze: ['carre', 'rectangle', 'losange', 'parallelogramme'],
+    cercle: ['ellipse'],
+    ellipse: ['cercle'],
 };
 
 const P2 = {
@@ -97,11 +112,13 @@ function selectShape(
     confusables: Record<string, string[]>,
     kind: 'shape2d' | 'shape3d',
     hint: (id: string) => string,
+    family: Record<string, string[]> = {},
 ): GeneratedQuestion | null {
     const target = focus.length > 0 && rng() < 0.4 ? choose(rng, focus) : choose(rng, pool);
-    const conf = shuffle(rng, (confusables[target] ?? []).filter((id) => pool.includes(id)));
-    const others = shuffle(rng, pool.filter((id) => id !== target && !conf.includes(id)));
-    const fallback = shuffle(rng, all.filter((id) => !pool.includes(id)));
+    const ok = (id: string) => !(family[target] ?? []).includes(id);
+    const conf = shuffle(rng, (confusables[target] ?? []).filter((id) => pool.includes(id) && ok(id)));
+    const others = shuffle(rng, pool.filter((id) => id !== target && !conf.includes(id) && ok(id)));
+    const fallback = shuffle(rng, all.filter((id) => !pool.includes(id) && ok(id)));
     // Petit pool (L1 : 2 formes) : la consigne varie pour garder 3 questions distinctes.
     const verb = pool.length < 3 ? choose(rng, SELECT_VERBS) : SELECT_VERBS[0];
     return choiceQuestion(seed, index, rng, {
@@ -118,7 +135,7 @@ export function generateShape2d(level: number, seed: string): GeneratedQuestion[
     const pool = POOLS_2D[level - 1] as string[];
     const focus = FOCUS_2D[level - 1] as string[];
     return generateUnique(seed, (rng, index) =>
-        selectShape(seed, index, rng, pool, focus, SHAPE_2D_IDS, SHAPE_2D_LABEL, CONFUSABLE_2D, 'shape2d', (id) => SHAPE_2D_HINT[id] as string),
+        selectShape(seed, index, rng, pool, focus, SHAPE_2D_IDS, SHAPE_2D_LABEL, CONFUSABLE_2D, 'shape2d', (id) => SHAPE_2D_HINT[id] as string, FAMILY_2D),
     );
 }
 
@@ -173,12 +190,27 @@ const P3 = {
 const POOLS_3D = [P3.l1, P3.l2, P3.l2, P3.l4, P3.l5, P3.l5, P3.l7, P3.l7, P3.l9, P3.l9, P3.all, P3.all, P3.all, P3.all, P3.all];
 const FOCUS_3D: string[][] = [[], ['cylindre'], [], ['cone'], ['pave'], [], ['pyramide'], [], ['prisme'], [], ['pyramide_tri', 'prisme_hex'], ['pyramide_tri', 'prisme_hex'], ['cylindre', 'prisme_hex', 'cone', 'pyramide'], ['cube', 'pave'], ['cone', 'pyramide', 'cylindre', 'prisme']];
 
+/**
+ * Familles de solides (même principe que FAMILY_2D) : un cube est un pavé droit. Avant L11, « le prisme » et
+ * « la pyramide » sans précision désignent toute la famille (un pavé est aussi un prisme).
+ */
+const FAMILY_3D_FULL: Record<string, string[]> = { cube: ['pave'], pave: ['cube'] };
+const FAMILY_3D_SHORT: Record<string, string[]> = {
+    cube: ['pave', 'prisme', 'prisme_hex'],
+    pave: ['cube', 'prisme', 'prisme_hex'],
+    prisme: ['cube', 'pave', 'prisme_hex'],
+    prisme_hex: ['cube', 'pave', 'prisme'],
+    pyramide: ['pyramide_tri'],
+    pyramide_tri: ['pyramide'],
+};
+
 export function generateShape3d(level: number, seed: string): GeneratedQuestion[] {
     const pool = POOLS_3D[level - 1] as string[];
     const focus = FOCUS_3D[level - 1] as string[];
     const labels = level >= 11 ? SHAPE_3D_LABEL_FULL : SHAPE_3D_LABEL;
+    const family = level >= 11 ? FAMILY_3D_FULL : FAMILY_3D_SHORT;
     return generateUnique(seed, (rng, index) =>
-        selectShape(seed, index, rng, pool, focus, SHAPE_3D_IDS, labels, CONFUSABLE_3D, 'shape3d', (id) => SHAPE_3D_HINT[id] as string),
+        selectShape(seed, index, rng, pool, focus, SHAPE_3D_IDS, labels, CONFUSABLE_3D, 'shape3d', (id) => SHAPE_3D_HINT[id] as string, family),
     );
 }
 
@@ -186,7 +218,7 @@ export function generateShape3d(level: number, seed: string): GeneratedQuestion[
 // PROP — côtés, sommets, faces, arêtes, angles droits, côtés parallèles
 // ---------------------------------------------------------------------------------------------------------------
 
-type Prop = 'cotes' | 'sommets' | 'angles' | 'paralleles' | 'faces' | 'aretes';
+type Prop = 'cotes' | 'sommets' | 'angles' | 'paralleles' | 'faces' | 'planes' | 'aretes';
 const PROP_LABEL: Record<Prop, [string, string, boolean]> = {
     // [pluriel, singulier, féminin]
     cotes: ['côtés', 'côté', false],
@@ -194,6 +226,8 @@ const PROP_LABEL: Record<Prop, [string, string, boolean]> = {
     angles: ['angles droits', 'angle droit', false],
     paralleles: ['paires de côtés parallèles', 'paire de côtés parallèles', true],
     faces: ['faces', 'face', true],
+    // Solides à surface courbe : on ne compte que les faces planes (une surface courbe n’est pas une face).
+    planes: ['faces planes', 'face plane', true],
     aretes: ['arêtes', 'arête', true],
 };
 
@@ -224,9 +258,9 @@ const PROP_SHAPES: Record<string, Solid> = {
     cube: { name: 'Cube', art: 'Le cube', asset: s3('cube'), props: { faces: 6, sommets: 8, aretes: 12 } },
     pave: { name: 'Pavé droit', art: 'Le pavé droit', asset: s3('pave'), props: { faces: 6, sommets: 8, aretes: 12 } },
     pyramide: { name: 'Pyramide à base carrée', art: 'La pyramide à base carrée', asset: s3('pyramide'), props: { faces: 5, sommets: 5, aretes: 8 } },
-    cylindre: { name: 'Cylindre', art: 'Le cylindre', asset: s3('cylindre'), props: { faces: 3, sommets: 0 }, note: { faces: '2 disques et 1 face courbe' } },
-    cone: { name: 'Cône', art: 'Le cône', asset: s3('cone'), props: { faces: 2, sommets: 1 }, note: { faces: '1 disque et 1 face courbe', sommets: 'sa pointe' } },
-    sphere: { name: 'Sphère', art: 'La sphère', asset: s3('sphere'), props: { faces: 1, sommets: 0 }, note: { faces: 'une seule face courbe' } },
+    cylindre: { name: 'Cylindre', art: 'Le cylindre', asset: s3('cylindre'), props: { planes: 2, sommets: 0 }, note: { planes: 'ses 2 disques, le reste est une surface courbe' } },
+    cone: { name: 'Cône', art: 'Le cône', asset: s3('cone'), props: { planes: 1, sommets: 1 }, note: { planes: 'son disque, le reste est une surface courbe', sommets: 'sa pointe' } },
+    sphere: { name: 'Sphère', art: 'La sphère', asset: s3('sphere'), props: { planes: 0, sommets: 0 }, note: { planes: 'elle n’a qu’une surface courbe' } },
     prisme: { name: 'Prisme triangulaire', art: 'Le prisme triangulaire', asset: s3('prisme'), props: { faces: 5, sommets: 6, aretes: 9 } },
 };
 
@@ -236,7 +270,7 @@ function pairs(ids: string[], props: Prop[]): Array<[string, Prop]> {
     return out;
 }
 
-const ALL_PROP_PAIRS = pairs(Object.keys(PROP_SHAPES), ['cotes', 'sommets', 'angles', 'paralleles', 'faces', 'aretes']);
+const ALL_PROP_PAIRS = pairs(Object.keys(PROP_SHAPES), ['cotes', 'sommets', 'angles', 'paralleles', 'faces', 'planes', 'aretes']);
 const PROP_POOLS: Array<Array<[string, Prop]>> = [
     pairs(['carre', 'triangle', 'rectangle'], ['cotes']),
     pairs(['carre', 'triangle', 'cercle', 'rectangle'], ['cotes']),
@@ -248,8 +282,8 @@ const PROP_POOLS: Array<Array<[string, Prop]>> = [
     pairs(['cube', 'pave'], ['faces', 'sommets', 'aretes']),
     pairs(['pentagone', 'hexagone'], ['cotes', 'sommets']),
     [...pairs(['pyramide'], ['faces', 'sommets', 'aretes']), ...pairs(['hexagone', 'cube'], ['sommets'])],
-    pairs(['octogone', 'cylindre'], ['cotes', 'sommets', 'faces']),
-    pairs(['cone', 'sphere'], ['faces', 'sommets']),
+    pairs(['octogone', 'cylindre'], ['cotes', 'sommets', 'planes']),
+    pairs(['cone', 'sphere'], ['planes', 'sommets']),
     [...pairs(['prisme'], ['faces', 'sommets', 'aretes']), ...pairs(['pyramide'], ['aretes'])],
     ALL_PROP_PAIRS,
     ALL_PROP_PAIRS,
@@ -258,7 +292,7 @@ const PROP_TRAPS: Array<[string, Prop]> = [
     ['cercle', 'cotes'],
     ['pave', 'aretes'],
     ['sphere', 'sommets'],
-    ['cylindre', 'faces'],
+    ['cylindre', 'planes'],
     ['parallelogramme', 'angles'],
     ['cone', 'sommets'],
     ['prisme', 'aretes'],
@@ -274,8 +308,10 @@ export function generateProp(level: number, seed: string): GeneratedQuestion[] {
         const others = Object.values(sh.props).filter((v) => v !== n);
         const note = sh.note?.[prop];
         const stated = n === 0 ? `${sh.art} n’a aucun${fem ? 'e' : ''} ${singular}` : `${sh.art} a ${n} ${n > 1 ? plural : singular}`;
+        // Figure dessinée dont la propriété dépend du dessin (angles droits d’un parallélogramme) : « Ce … ».
+        const subject = id === 'parallelogramme' && prop === 'angles' ? 'Ce parallélogramme' : sh.name;
         return numericQuestion(seed, index, rng, {
-            prompt: `${sh.name} : combien ${/^[aeiouéèêh]/i.test(plural) ? 'd’' : 'de '}${plural} ?`,
+            prompt: `${subject} : combien ${/^[aeiouéèêh]/i.test(plural) ? 'd’' : 'de '}${plural} ?`,
             answer: n,
             min: 0,
             extra: others,
@@ -290,7 +326,7 @@ export function generateProp(level: number, seed: string): GeneratedQuestion[] {
 // SYM — axes de symétrie
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Nombre d'axes ; Infinity = « beaucoup ». */
+/** Nombre d'axes ; Infinity = « beaucoup » (niveaux 1-9) ou « une infinité » (niveaux 10-15). */
 const SYM_AXES: Record<string, number> = {
     cercle: Infinity,
     carre: 4,
@@ -331,8 +367,11 @@ const SYM_NAME: Record<string, string> = {
     octogone: 'cet octogone régulier',
     decagone: 'ce décagone régulier',
 };
-/** Lettres en police bâton : nombre d'axes sans ambiguïté. */
-const SYM_LETTERS: Record<string, number> = { A: 1, C: 1, D: 1, E: 1, H: 2, I: 2, M: 1, T: 1, U: 1, V: 1, W: 1, X: 2, Y: 1, N: 0, S: 0, Z: 0, F: 0, G: 0, J: 0, L: 0, P: 0, R: 0 };
+/**
+ * Lettres en police bâton : nombre d'axes sans ambiguïté. Pas de X : dans une police grasse, il est presque aussi
+ * large que haut et pourrait sembler avoir aussi des axes en diagonale.
+ */
+const SYM_LETTERS: Record<string, number> = { A: 1, C: 1, D: 1, E: 1, H: 2, I: 2, M: 1, T: 1, U: 1, V: 1, W: 1, Y: 1, N: 0, S: 0, Z: 0, F: 0, G: 0, J: 0, L: 0, P: 0, R: 0 };
 
 const SYM_POOLS: string[][] = [
     ['cercle', 'carre', 'coeur'],
@@ -352,7 +391,7 @@ const SYM_POOLS: string[][] = [
     Object.keys(SYM_AXES),
 ];
 const SYM_VALUES = [0, 1, 2, 3, 4, 5, 6, 8, 10, Infinity];
-const symLabel = (v: number) => (v === Infinity ? 'beaucoup' : String(v));
+const symLabel = (v: number, level: number) => (v === Infinity ? (level >= 10 ? 'une infinité' : 'beaucoup') : String(v));
 
 export function generateSym(level: number, seed: string): GeneratedQuestion[] {
     const letters = level === 10 || level === 11 || level === 12 || level === 15;
@@ -365,11 +404,11 @@ export function generateSym(level: number, seed: string): GeneratedQuestion[] {
         const near = shuffle(rng, SYM_VALUES.filter((v) => v !== axes))
             .sort((a, b) => Math.abs(Math.min(a, 12) - Math.min(axes, 12)) - Math.abs(Math.min(b, 12) - Math.min(axes, 12)))
             .slice(0, 5);
-        const distractors = shuffle(rng, near).map(symLabel);
-        const ans = symLabel(axes);
+        const distractors = shuffle(rng, near).map((v) => symLabel(v, level));
+        const ans = symLabel(axes, level);
         const expl =
             axes === Infinity
-                ? 'Le cercle se plie en 2 parties pareilles par n’importe quel diamètre : il y en a beaucoup'
+                ? `Le cercle se plie en 2 parties pareilles par n’importe quel diamètre : il y en a ${level >= 10 ? 'une infinité' : 'beaucoup'}`
                 : axes === 0
                   ? `Aucun pli ne coupe ${name} en 2 parties qui se superposent`
                   : `${name.charAt(0).toUpperCase()}${name.slice(1)} a ${axes} axe${axes > 1 ? 's' : ''} de symétrie`;
@@ -671,8 +710,9 @@ function areaOrPerimeter(seed: string, index: number, rng: Rng): GeneratedQuesti
     if (A === P) return null;
     const askArea = rng() < 0.5;
     const ans = askArea ? cm2(A) : cm(P);
+    const figure = L === l ? `Carré de ${L}${NBSP}cm de côté` : `Rectangle de ${L}${NBSP}cm sur ${l}${NBSP}cm`;
     return choiceQuestion(seed, index, rng, {
-        prompt: `Rectangle de ${L}${NBSP}cm sur ${l}${NBSP}cm : quel${askArea ? 'le' : ''} est son ${askArea ? 'aire' : 'périmètre'} ?`,
+        prompt: `${figure} : quel${askArea ? 'le' : ''} est son ${askArea ? 'aire' : 'périmètre'} ?`,
         answer: ans,
         distractors: shuffle(rng, [cm2(A), cm(P), cm(A), cm2(P), cm2(L + l)].filter((x) => x !== ans)),
         asset: { type: 'rect', w: L, h: l, unit: 'cm' },
@@ -807,7 +847,8 @@ function angleLevel(seed: string, index: number, rng: Rng, level: number): Gener
             return choiceQuestion(seed, index, rng, {
                 prompt: 'Combien mesure environ cet angle ?',
                 answer: fmtDeg(d),
-                distractors: shuffle(rng, [d - 15, d + 15, d - 30, d + 30, 180 - d].filter((x) => x > 0 && x < 180 && x !== d)).map(fmtDeg),
+                // Propositions espacées d’au moins 30° : « environ » ne laisse pas deux réponses plausibles.
+                distractors: shuffle(rng, [d - 30, d + 30, d - 60, d + 60, 180 - d].filter((x) => x > 0 && x < 180 && Math.abs(x - d) >= 30)).map(fmtDeg),
                 asset: { type: 'angle', degrees: d },
                 explanation: d < 90 ? `Il est plus petit qu’un angle droit : environ ${d}°` : `Il dépasse l’angle droit de ${d - 90}° : environ ${d}°`,
             });

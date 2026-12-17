@@ -77,8 +77,9 @@ const ANIMALS: readonly Animal[] = [
     a('l’hippocampe', 'poisson', 3),
     a('le saumon', 'poisson', 2),
     a('le thon', 'poisson', 2),
-    a('la carpe', 'poisson', 2),
-    a('le poisson-clown', 'poisson', 1, '🐠'),
+    // 🐟 : un poisson ordinaire ; 🐠 représente un poisson tropical, pas un poisson-clown.
+    a('la carpe', 'poisson', 2, '🐟'),
+    a('le poisson-clown', 'poisson', 1),
     a('le crocodile', 'reptile', 1, '🐊', 'carnivore'),
     a('la tortue', 'reptile', 2, '🐢'),
     a('le serpent', 'reptile', 1, '🐍', 'carnivore'),
@@ -91,7 +92,7 @@ const ANIMALS: readonly Animal[] = [
     a('la fourmi', 'insecte', 1, '🐜'),
     a('le papillon', 'insecte', 1, '🦋'),
     a('la coccinelle', 'insecte', 1, '🐞'),
-    a('le criquet', 'insecte', 2, '🦗'),
+    a('le grillon', 'insecte', 2, '🦗'),
     a('le moustique', 'insecte', 2, '🦟'),
     a('l’araignée', 'arachnide', 3, '🕷️'),
     a('le scorpion', 'arachnide', 3, '🦂'),
@@ -169,7 +170,12 @@ function classEmojiItems(): Item[] {
 
 function dietItems(): Item[] {
     const out: Item[] = [];
-    const why = { carnivore: 'il mange de la viande', herbivore: 'il mange des plantes', omnivore: 'il mange des plantes et des animaux' } as const;
+    // Tournure neutre : « la girafe est herbivore : il mange… » serait faux pour les noms féminins.
+    const why = {
+        carnivore: 'c’est un animal qui mange de la viande',
+        herbivore: 'c’est un animal qui mange des plantes',
+        omnivore: 'c’est un animal qui mange des plantes et des animaux',
+    } as const;
     for (const an of ANIMALS) {
         if (!an.diet) continue;
         const item: Item = {
@@ -316,7 +322,7 @@ const FACTS_3 = rows(3, 'fait', [
     ['Où vivent les manchots empereurs ?', 'en Antarctique', 'en Afrique de l’Ouest|au Sahara|en Amazonie', 'Les manchots empereurs vivent dans le froid de l’Antarctique.', '🐧'],
     ['Quel animal vit dans la savane africaine ?', 'le lion', 'l’ours polaire|le manchot|le koala', 'Le lion vit dans la savane, avec les zèbres et les girafes.'],
     ['Quel animal vit en Australie à l’état sauvage ?', 'le koala', 'le lion|le zèbre|l’éléphant', 'Le koala vit en Australie et mange des feuilles d’eucalyptus.', '🐨'],
-    ['Quelle est la seule nourriture du koala ?', 'les feuilles d’eucalyptus', 'les bananes|les insectes|les poissons', 'Le koala ne mange presque que des feuilles d’eucalyptus.', '🐨'],
+    ['Quelle est la principale nourriture du koala ?', 'les feuilles d’eucalyptus', 'les bananes|les insectes|les poissons', 'Le koala ne mange presque que des feuilles d’eucalyptus.', '🐨'],
     ['Que mange principalement le panda géant ?', 'du bambou', 'du poisson|des fourmis|des fruits de mer', 'Le panda géant passe de longues heures à mâcher du bambou.'],
     ['Quel est le seul mammifère capable de vraiment voler ?', 'la chauve-souris', 'l’écureuil volant|le lémurien|le chat', 'Ses ailes sont faites de peau tendue entre ses doigts.'],
 ]);
@@ -354,7 +360,6 @@ const FACTS_4 = rows(4, 'fait', [
     ['Quel animal est un parasite du chien ?', 'la tique', 'le chat|la vache|le pigeon', 'La tique s’accroche à la peau et suce le sang.'],
     ['Comment appelle-t-on une espèce dont il ne reste plus aucun individu ?', 'une espèce éteinte', 'une espèce protégée|une espèce domestique|une espèce sauvage', 'Le dodo de l’île Maurice est une espèce éteinte.'],
     ['Quels animaux ont disparu il y a environ 66 millions d’années ?', 'les grands dinosaures', 'les crocodiles|les requins|les fourmis', 'Crocodiles et requins existaient déjà et ont survécu.'],
-    ['Comment la chauve-souris se repère-t-elle dans le noir ?', 'grâce à l’écho de ses cris', 'grâce à la lumière de la lune|grâce à ses moustaches|grâce à sa queue', 'C’est l’écholocation, comme un sonar.', '🦇'],
     ['Quel animal figure sur les armoiries de la Côte d’Ivoire ?', 'l’éléphant', 'le lion|l’aigle|le crocodile', 'Une tête d’éléphant orne les armoiries ivoiriennes.', '🐘'],
     ['Quelle est la particularité du lamantin ?', 'c’est un mammifère marin herbivore', 'c’est un poisson carnivore|c’est un reptile géant|il vole', 'Le lamantin broute les plantes aquatiques des fleuves et des côtes.'],
 ]);

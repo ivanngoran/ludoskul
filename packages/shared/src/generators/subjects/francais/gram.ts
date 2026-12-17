@@ -133,7 +133,8 @@ const WORDS: Record<Nat, readonly string[]> = {
     D: ['mon', 'ces', 'une', 'quelques', 'chaque', 'notre', 'cette', 'ton', 'sa', 'leurs'],
     P: ['il', 'nous', 'elle', 'vous', 'ils', 'je', 'tu'],
     PREP: ['dans', 'sur', 'sous', 'avec', 'pour', 'sans', 'chez', 'vers', 'entre'],
-    C: ['mais', 'ou', 'et', 'donc', 'ni', 'car', 'or'],
+    // Pas « or » : seul, ce mot est aussi un nom (le métal).
+    C: ['mais', 'ou', 'et', 'donc', 'ni', 'car'],
 };
 
 /** Natures dont on prend les distracteurs (jamais une nature qui pourrait convenir). */
@@ -234,7 +235,7 @@ const FUNC = {
 type Func = keyof typeof FUNC;
 
 const FUNC_WHY: Record<Func, (g: string) => string> = {
-    S: (g) => `« ${g} » fait l’action ou dont on parle : c’est le sujet du verbe.`,
+    S: (g) => `« ${g} » fait l’action ou c’est de lui qu’on parle : c’est le sujet.`,
     COD: (g) => `« ${g} » répond à « quoi ? » ou « qui ? » juste après le verbe : c’est le COD.`,
     COI: (g) => `« ${g} » répond à « à qui ? » ou « à quoi ? » : c’est le COI.`,
     CCL: (g) => `« ${g} » dit où : on peut le déplacer ou le supprimer → CC de lieu.`,

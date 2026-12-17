@@ -204,9 +204,13 @@ const GENERIC = rows(1, 'mot-generique', [
     ['Été, hiver et automne sont des…', 'saisons', 'mois|jours|fêtes', 'Il y a quatre saisons : printemps, été, automne, hiver.'],
     ['Bras, jambe et main sont des…', 'parties du corps', 'vêtements|outils|animaux', 'Ce sont des parties du corps.'],
     ['Table, chaise et armoire sont des…', 'meubles', 'outils|véhicules|vêtements', 'Ce sont des meubles.'],
+    ['Médecin, boulanger et pompier sont des…', 'métiers', 'sports|outils|loisirs', 'Ce sont des métiers.'],
+]);
+
+/** Mots génériques plus savants (félins, céréales) : à partir du CE2. */
+const GENERIC_2 = rows(2, 'mot-generique', [
     ['Lion, tigre et guépard sont des…', 'félins', 'rongeurs|oiseaux|reptiles', 'Le lion, le tigre et le guépard sont des félins, comme le chat.'],
     ['Riz, maïs et mil sont des…', 'céréales', 'fruits|légumes secs|épices', 'Ce sont des céréales : on mange leurs grains.'],
-    ['Médecin, boulanger et pompier sont des…', 'métiers', 'sports|outils|loisirs', 'Ce sont des métiers.'],
 ]);
 
 const SENS = rows(2, 'sens', [
@@ -300,7 +304,7 @@ const EXPRESSIONS_3 = rows(3, 'expression', [
     ['Que veut dire « avoir la tête dans les nuages » ?', 'être distrait', 'avoir mal à la tête|être très grand|avoir froid', 'On pense à autre chose, on rêve.'],
     ['Que veut dire « donner sa langue au chat » ?', 'renoncer à deviner', 'nourrir son chat|parler trop|se taire par politesse', 'On abandonne et on demande la réponse.'],
     ['Que veut dire « avoir une faim de loup » ?', 'avoir très faim', 'avoir peur des loups|manger de la viande|ne pas avoir faim', 'Le loup a la réputation d’être affamé.'],
-    ['Que veut dire « être muet comme une carpe » ?', 'ne rien dire', 'bien nager|parler fort|chanter faux', 'La carpe, comme les poissons, ne fait pas de bruit.'],
+    ['Que veut dire « être muet comme une carpe » ?', 'ne rien dire', 'bien nager|parler fort|chanter faux', 'La carpe ouvre la bouche sans faire de bruit : être muet comme une carpe, c’est ne rien dire.'],
     ['Que veut dire « mettre la main à la pâte » ?', 'participer au travail', 'faire un gâteau|se salir les mains|se reposer', 'On aide, on participe à ce qu’il faut faire.'],
     ['Que veut dire « avoir le cœur sur la main » ?', 'être généreux', 'être malade du cœur|être amoureux|avoir mal à la main', 'Une personne qui a le cœur sur la main aime donner.'],
     ['Que veut dire « il pleut des cordes » ?', 'il pleut très fort', 'il ne pleut pas|il neige|il fait beau', 'La pluie tombe si fort qu’on dirait des cordes.'],
@@ -319,7 +323,7 @@ const EXPRESSIONS_4 = rows(4, 'expression', [
     ['Que veut dire « rire jaune » ?', 'rire sans en avoir envie', 'rire très fort|rire en mangeant|rire d’une blague', 'On se force à rire alors qu’on est gêné ou vexé.'],
     ['Que veut dire « voir la vie en rose » ?', 'être optimiste', 'porter des lunettes|aimer les fleurs|être triste', 'Tout paraît beau et joyeux.'],
     ['Que veut dire « mettre de l’eau dans son vin » ?', 'devenir moins exigeant', 'cuisiner|se tromper|boire beaucoup', 'On accepte de faire des efforts pour s’entendre.'],
-    ['Que veut dire « avoir les yeux plus gros que le ventre » ?', 'se servir plus qu’on ne peut manger', 'avoir de grands yeux|être très gourmand de bonbons|voir très loin', 'On prend trop, et on ne peut pas tout finir.'],
+    ['Que veut dire « avoir les yeux plus gros que le ventre » ?', 'se servir plus qu’on ne peut manger', 'avoir de grands yeux|avoir très sommeil|voir très loin', 'On prend trop, et on ne peut pas tout finir.'],
     ['Que veut dire « chercher une aiguille dans une botte de foin » ?', 'chercher une chose presque introuvable', 'faire de la couture|travailler à la ferme|ranger sa chambre', 'Une aiguille dans le foin, c’est très difficile à trouver.'],
     ['Que veut dire « tourner sept fois sa langue dans sa bouche » ?', 'réfléchir avant de parler', 'parler très vite|avoir mal aux dents|bégayer', 'On prend le temps de réfléchir avant de dire quelque chose.'],
     ['Que veut dire « couper la parole » ?', 'interrompre quelqu’un', 'parler trop bas|écrire une lettre|se taire', 'On parle alors que l’autre n’a pas fini.'],
@@ -364,7 +368,7 @@ const FAMILIER = rows(3, 'registre', [
     ['Que veut dire le mot familier « se marrer » ?', 'rire', 'se marier|pleurer|se cacher', '« Se marrer » est un mot familier pour « rire ».'],
     ['Que veut dire le mot familier « godasses » ?', 'chaussures', 'chaussettes|gants|chapeaux', '« Godasses » est un mot familier pour « chaussures ».'],
     ['Quel mot est soutenu ?', 'demeure', 'maison|baraque|piaule', '« Demeure » est un mot soutenu pour « maison ».'],
-    ['Quel mot est soutenu ?', 'se restaurer', 'manger|bouffer|grignoter', '« Se restaurer » est une façon soutenue de dire « manger ».'],
+    ['Quel mot est soutenu ?', 'se restaurer', 'manger|grignoter|goûter', '« Se restaurer » est une façon soutenue de dire « manger ».'],
 ]);
 
 export const vocabItems = lazy((): Item[] => [
@@ -377,6 +381,7 @@ export const vocabItems = lazy((): Item[] => [
     ...antonyms(3, ANT_3),
     ...antonyms(4, ANT_4),
     ...GENERIC,
+    ...GENERIC_2,
     ...SENS,
     ...FAMILLES_2,
     ...FAMILLES_3,

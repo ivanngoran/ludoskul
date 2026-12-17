@@ -200,6 +200,11 @@ export function subject(pronoun: string, form: string): string {
     return pronoun === 'je' && startsWithVowelSound(form) ? 'j’' : `${pronoun} `;
 }
 
+/** Sujet affiché dans l’énoncé : « je/j’ » pour ne pas révéler si la réponse commence par une voyelle. */
+function promptSubject(pronoun: string): string {
+    return pronoun === 'je' ? 'je/j’ ' : `${pronoun} `;
+}
+
 const SIMPLE_TENSES: readonly Tense[] = ['present', 'futur', 'imparfait', 'conditionnel'];
 
 function makeItem(band: Band, inf: string, tense: Tense, person: number, pronoun: string): Item | null {
@@ -223,7 +228,7 @@ function makeItem(band: Band, inf: string, tense: Tense, person: number, pronoun
         cand.push(pronoun === 'il' ? `${answer}e` : answer.replace(/(es|e|s)$/, ''));
     }
     const distractors = [...new Set(cand)].filter((d) => d !== answer);
-    const prompt = `${TENSE_LABEL[tense]} : ${subject(pronoun, answer)}___ (${inf})`;
+    const prompt = `${TENSE_LABEL[tense]} : ${promptSubject(pronoun)}___ (${inf})`;
     const full = `${subject(pronoun, answer)}${answer}`;
     let explanation = `« ${inf} » ${TENSE_AT[tense]} : ${full}.`;
     if ((tense === 'passeCompose' || tense === 'plusQueParfait') && v.aux === 'etre') {
@@ -231,7 +236,7 @@ function makeItem(band: Band, inf: string, tense: Tense, person: number, pronoun
     } else if (tense === 'present' && v.group === 2 && person >= 3) {
         explanation = `Verbe du 2e groupe : on ajoute -iss- au pluriel → ${full}.`;
     } else if (v.soft && answer.match(/(eo|ea|ça|ço)/)) {
-        explanation = v.soft === 'ger' ? `On garde le e après le g pour faire le son [j] : ${full}.` : `La cédille garde le son [s] devant a et o : ${full}.`;
+        explanation = v.soft === 'ger' ? `On garde le e après le g pour garder le son « je » : ${full}.` : `La cédille garde le son [s] devant a et o : ${full}.`;
     }
     return { band, family: tense, prompt, answer, distractors, explanation };
 }

@@ -6,7 +6,7 @@ import type { ExerciseHelp, MathCode } from '../../types/index.js';
  */
 export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
     ADD: {
-        rule: 'Pour additionner, on ajoute les dizaines entre elles, puis les unités entre elles. Si les unités dépassent 10, on fait une retenue.',
+        rule: 'Pour additionner, on ajoute les dizaines entre elles, puis les unités entre elles. Si les unités atteignent ou dépassent 10, on fait une retenue.',
         examples: ['23 + 47 : 20 + 40 = 60, 3 + 7 = 10, donc 70', '12 + 7 : on part de 12 et on avance de 7, donc 19', '486 + 275 = 761 (deux retenues)'],
         tip: 'Commence par le plus grand nombre et avance du plus petit.',
     },
@@ -67,7 +67,7 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
     },
     TIME: {
         rule: 'La petite aiguille montre les heures, la grande les minutes. 1 heure = 60 minutes, 1 minute = 60 secondes.',
-        examples: ['Grande aiguille sur 3 : 15 minutes (et quart)', '10h40 + 45 min : 10h40 + 20 min = 11h, + 25 min = 11h25', '90 min = 60 min + 30 min = 1h30'],
+        examples: ['Grande aiguille sur 3 : 15 minutes (et quart)', '10 h 40 + 45 min : 10 h 40 + 20 min = 11 h, + 25 min = 11 h 25', '90 min = 60 min + 30 min = 1 h 30'],
         tip: 'Pour ajouter des minutes, passe d’abord par l’heure pile.',
     },
     MES: {
@@ -76,12 +76,12 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
         tip: 'Pour comparer, mets d’abord les deux mesures dans la même unité.',
     },
     MONEY: {
-        rule: '1 € = 100 centimes. Pour un total, on additionne les euros puis les centimes. Pour le rendu, on compte de ce qu’on paie jusqu’à ce qu’on donne.',
-        examples: ['2 € + 50 c = 2,50 €', '3 € + 2,50 € = 5,50 €', 'Rendu sur 10 € pour 7,20 € : 7,20 → 8 (80 c) → 10 (2 €), donc 2,80 €'],
-        tip: 'Pour rendre la monnaie, avance d’abord jusqu’à l’euro rond.',
+        rule: '1 € = 100 centimes. Pour un total, on additionne les euros puis les centimes. Avec les francs CFA, il n’y a pas de centimes. Pour le rendu, on compte de ce qu’on paie jusqu’à ce qu’on donne.',
+        examples: ['2 € + 50 centimes = 2,50 €', 'Rendu sur 1 000 FCFA pour 650 FCFA : 650 → 700 (50) → 1 000 (300), donc 350 FCFA', 'Rendu sur 10 € pour 7,20 € : 7,20 → 8 (80 centimes) → 10 (2 €), donc 2,80 €'],
+        tip: 'Pour rendre la monnaie, avance d’abord jusqu’au montant rond (l’euro, la centaine de francs).',
     },
     SHAPE_2D: {
-        rule: 'Compte les côtés et regarde les angles : le carré a 4 côtés égaux et 4 angles droits, le losange 4 côtés égaux, le rectangle 4 angles droits.',
+        rule: 'Compte les côtés et regarde les angles : le carré a 4 côtés égaux et 4 angles droits, le losange 4 côtés égaux, le rectangle 4 angles droits. Le parallélogramme a 2 paires de côtés opposés parallèles.',
         examples: ['Triangle : 3 côtés', 'Pentagone : 5 côtés, hexagone : 6, octogone : 8', 'Ellipse : ronde mais allongée'],
         tip: 'Un carré tourné reste un carré : cherche les angles droits.',
     },
@@ -91,13 +91,13 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
         tip: 'Pointe en haut : cône (base ronde) ou pyramide (base à côtés).',
     },
     PROP: {
-        rule: 'Côtés et sommets pour les figures planes ; faces, arêtes et sommets pour les solides. Un sommet, c’est un coin.',
+        rule: 'Côtés et sommets pour les figures planes ; faces, arêtes et sommets pour les solides. Un sommet, c’est un coin. Une face plane est toute plate : la boule n’en a aucune.',
         examples: ['Carré : 4 côtés, 4 sommets, 4 angles droits', 'Cube : 6 faces, 8 sommets, 12 arêtes', 'Cercle : aucun côté'],
         tip: 'Un polygone a autant de côtés que de sommets.',
     },
     SYM: {
         rule: 'Un axe de symétrie est un pli qui coupe la figure en 2 parties qui se superposent exactement.',
-        examples: ['Rectangle : 2 axes', 'Carré : 4 axes', 'Cercle : beaucoup d’axes (tous ses diamètres)'],
+        examples: ['Rectangle : 2 axes', 'Carré : 4 axes', 'Cercle : une infinité d’axes (tous ses diamètres)'],
         tip: 'Imagine que tu plies la feuille : les deux moitiés tombent-elles l’une sur l’autre ?',
     },
     PERIM: {
@@ -106,7 +106,7 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
         tip: 'Le périmètre se mesure en cm, l’aire en cm².',
     },
     AREA: {
-        rule: 'L’aire, c’est la surface à l’intérieur. Pour un rectangle : longueur × largeur. Pour un triangle rectangle : la moitié.',
+        rule: 'L’aire, c’est la surface à l’intérieur. Pour un rectangle : longueur × largeur. Pour un triangle rectangle : la moitié du produit des deux côtés de l’angle droit.',
         examples: ['Carré de côté 3 cm : 3 × 3 = 9 cm²', 'Rectangle 6 × 4 : 24 cm²', 'Triangle rectangle 4 et 6 : 4 × 6 ÷ 2 = 12 cm²'],
         tip: 'Compte les carreaux : chaque carreau de 1 cm de côté fait 1 cm².',
     },
@@ -123,7 +123,7 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
     REP: {
         rule: 'Une case se nomme par sa colonne (lettre) puis sa ligne (chiffre). Les lignes se comptent à partir du bas.',
         examples: ['C3 : colonne C, ligne 3', 'De B2, 1 case à droite : C2', 'De B2, 1 case vers le haut : B3'],
-        tip: 'D’abord la lettre, ensuite le chiffre, comme à la bataille navale.',
+        tip: 'D’abord la lettre, ensuite le chiffre, comme aux échecs : la ligne 1 est en bas.',
     },
     SUITE: {
         rule: 'Cherche ce qui change d’un nombre au suivant : on ajoute, on enlève ou on multiplie toujours de la même façon. Pour les motifs, repère le groupe qui se répète.',
@@ -132,7 +132,7 @@ export const MATH_HELP: Record<MathCode, ExerciseHelp> = {
     },
     PROB: {
         rule: 'Lis l’énoncé jusqu’au bout, repère la question, puis choisis l’opération : ajouter, enlever, multiplier ou partager.',
-        examples: ['3 pommes + 2 pommes = 5 pommes', '12 bonbons pour 3 : 12 ÷ 3 = 4', '20 €, puis j’achète à 7 € : 20 − 7 = 13 €'],
+        examples: ['3 pommes + 2 pommes = 5 pommes', '12 bonbons pour 3 : 12 ÷ 3 = 4', 'J’ai 20 € et j’achète un objet à 7 € : 20 − 7 = 13 €'],
         tip: 'Certaines données ne servent pas : garde seulement celles utiles.',
     },
 };
