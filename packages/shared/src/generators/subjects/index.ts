@@ -6,6 +6,10 @@ import { conjItems } from './francais/conj.js';
 import { gramItems } from './francais/gram.js';
 import { homoItems } from './francais/homo.js';
 import { vocabItems } from './francais/vocab.js';
+import { capitalItems } from './histgeo/capital.js';
+import { civicItems } from './histgeo/civic.js';
+import { histItems } from './histgeo/hist.js';
+import { worldItems } from './histgeo/world.js';
 import { animalItems } from './sciences/animal.js';
 import { bodyItems } from './sciences/body.js';
 import { matterItems } from './sciences/matter.js';
@@ -25,6 +29,10 @@ export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item
     SPACE: spaceItems,
     MATTER: matterItems,
     PLANT: plantItems,
+    CAPITAL: capitalItems,
+    WORLD: worldItems,
+    HIST: histItems,
+    CIVIC: civicItems,
 };
 
 /** Générateurs des matières ajoutées (français, sciences, histoire-géo, anglais). */
