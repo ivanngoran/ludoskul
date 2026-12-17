@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ProgressBar } from '@ludoskul/ui';
 import { CATEGORY_LABELS, exerciseMeta, SUBJECTS, type ExerciseCategory, type Subject } from '@ludoskul/shared/catalog';

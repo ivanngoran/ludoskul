@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router';
 
 const VERSION = 'v1 — 16/12/2026 (modèle à faire relire par un juriste avant ouverture publique)';
 

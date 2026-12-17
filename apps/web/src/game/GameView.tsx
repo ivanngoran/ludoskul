@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useStore } from 'zustand';
 import { Button } from '@ludoskul/ui';
 import { exerciseMeta, type InputMode } from '@ludoskul/shared/catalog';

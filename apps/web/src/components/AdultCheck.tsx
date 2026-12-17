@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 /**
  * Attestation « 15 ans ou plus » + CGU (revue E5, 10-§2). Facultative pour un compte créé par code :

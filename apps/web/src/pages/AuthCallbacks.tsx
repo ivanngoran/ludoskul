@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '@ludoskul/ui';
 import { Mascot } from '../components/Mascot.js';
 import { errorMessage, isApiError, refreshAccessToken } from '../lib/api/client.js';
