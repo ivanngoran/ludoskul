@@ -8,6 +8,18 @@ export const pseudoSchema = z
 
 export const emailSchema = z.string().trim().toLowerCase().email();
 
+/** Version des CGU/confidentialité en vigueur (20-§1). L'attestation d'une autre version est ignorée. */
+export const TERMS_VERSION = 'v1';
+
+/**
+ * Attestation « 15 ans ou plus » + acceptation des CGU (08b-§2, 10-§2, revue E5).
+ * Stockée côté serveur (`User.ageConfirmedAt`, `User.termsVersion`). Sans elle : `rankingPublic=false`.
+ */
+export const attestationFields = {
+    ageConfirmed: z.literal(true).optional(),
+    termsVersion: z.string().min(1).max(16).optional(),
+};
+
 /**
  * Schémas auth partagés front/back (08b-§4).
  * Normalisation : email trim+lowercase (emailSchema), téléphone E.164 validé
@@ -36,6 +48,7 @@ export const emailVerifySchema = z.object({
     code: otpCodeSchema,
     pseudo: pseudoSchema.optional(),
     purpose: otpPurposeSchema.optional(),
+    ...attestationFields,
 });
 
 export const magicQuerySchema = z.object({
@@ -44,11 +57,17 @@ export const magicQuerySchema = z.object({
 
 const passwordSchema = z.string().min(1, 'Mot de passe requis');
 
+/**
+ * Inscription parent/15+ par mot de passe (revue E1/M8) : envoie un code à l'email ; le compte n'est
+ * créé qu'à la vérification (`POST /api/auth/email/verify`). Attestation 15+ et CGU obligatoires.
+ */
 export const registerSchema = z.object({
     email: emailSchema,
     pseudo: pseudoSchema,
     password: passwordSchema,
     birthYear: z.number().int().min(1900).max(2100).optional(),
+    ageConfirmed: z.literal(true),
+    termsVersion: z.string().min(1).max(16),
 });
 
 export const loginSchema = z.object({
@@ -68,8 +87,13 @@ export const passwordResetSchema = z.object({
 
 export const oauthProviderSchema = z.enum(['google', 'apple']);
 
+/** Tout flux qui accepte un `code` OAuth exige aussi le `state` (lié au navigateur par cookie signé, revue M2). */
+export const oauthStateSchema = z.string().min(16).max(128);
+const oauthCodeSchema = z.string().min(1).max(2048);
+
 export const oauthLinkSchema = z.object({
-    code: z.string().min(1),
+    code: oauthCodeSchema,
+    state: oauthStateSchema,
 });
 
 export const phoneSchema = z.string().regex(/^\+[1-9]\d{7,14}$/, 'Numéro E.164 requis');
@@ -84,6 +108,7 @@ export const phoneVerifySchema = z.object({
     phone: z.string().min(1),
     code: otpCodeSchema,
     pseudo: pseudoSchema.optional(),
+    ...attestationFields,
 });
 
 export const guestSchema = z.object({
@@ -93,16 +118,17 @@ export const guestSchema = z.object({
 export const upgradeProofSchema = z.union([
     z.object({ type: z.literal('email'), email: emailSchema, code: otpCodeSchema }),
     z.object({ type: z.literal('phone'), phone: phoneSchema, code: otpCodeSchema }),
-    z.object({ type: z.literal('oauth'), provider: oauthProviderSchema, code: z.string().min(1) }),
+    z.object({ type: z.literal('oauth'), provider: oauthProviderSchema, code: oauthCodeSchema, state: oauthStateSchema }),
 ]);
 
 export const guestUpgradeSchema = z.object({
     proof: upgradeProofSchema,
+    ...attestationFields,
 });
 
 export const mergeProofSchema = z.union([
     z.object({ type: z.literal('otp'), code: otpCodeSchema }),
-    z.object({ type: z.literal('oauth'), provider: oauthProviderSchema, code: z.string().min(1) }),
+    z.object({ type: z.literal('oauth'), provider: oauthProviderSchema, code: oauthCodeSchema, state: oauthStateSchema }),
 ]);
 
 export const mergeConfirmSchema = z.object({
@@ -111,9 +137,11 @@ export const mergeConfirmSchema = z.object({
     proof: mergeProofSchema,
 });
 
+/** Création d'un profil enfant : consentement parental explicite exigé (08b-§2, revue M7). */
 export const familyChildSchema = z.object({
     pseudo: pseudoSchema,
     birthYear: z.number().int().min(1900).max(2100),
+    consent: z.literal(true),
 });
 
 export const familyInviteSchema = z.object({
@@ -147,13 +175,27 @@ export const patchMeSchema = z
             .optional(),
         theme: z.string().min(1).max(32).optional(),
         accessibility: z.record(z.string(), z.unknown()).optional(),
+        /** Attestation 15+ a posteriori (comptes créés sans attestation) : active le classement public. */
+        ageConfirmed: z.literal(true).optional(),
+        termsVersion: z.string().min(1).max(16).optional(),
+        /** Apparaître ou non dans le Top public (15+ attesté uniquement ; jamais pour un enfant/invité). */
+        rankingPublic: z.boolean().optional(),
     })
     .refine((v) => Object.keys(v).length > 0, 'Aucun champ à mettre à jour');
 
 export const deleteMeSchema = z.object({
     password: z.string().min(1).optional(),
     otp: z.object({ email: emailSchema, code: otpCodeSchema }).optional(),
-    oauth: z.object({ provider: oauthProviderSchema, code: z.string().min(1) }).optional(),
+    oauth: z.object({ provider: oauthProviderSchema, code: oauthCodeSchema, state: oauthStateSchema }).optional(),
+});
+
+/** Code famille / lien magique : échangés en POST (jamais en GET qui pose un cookie, revue « faibles »). */
+export const familyJoinBodySchema = z.object({
+    token: z.string().min(32).max(128),
+});
+
+export const magicBodySchema = z.object({
+    token: z.string().min(32).max(128),
 });
 
 export const familyJoinQuerySchema = z.object({
@@ -175,6 +217,8 @@ export const sessionTokensSchema = z.object({
     user: authUserSchema,
     accessToken: z.string(),
     refreshExpiresAt: z.string(),
+    /** Vérification d'une inscription alors qu'un compte existait déjà : connexion, mot de passe inchangé. */
+    alreadyRegistered: z.boolean().optional(),
 });
 
 export const refreshResultSchema = z.object({
@@ -184,6 +228,8 @@ export const refreshResultSchema = z.object({
 
 export const otpSentSchema = z.object({
     sent: z.boolean(),
+    /** Inscription : le compte sera créé à la vérification du code (`POST /api/auth/email/verify`). */
+    verify: z.literal('email').optional(),
     expiresIn: z.number(),
     resendIn: z.number(),
     // Test-only hors prod (provider mail mock) : jamais présent en production.
@@ -253,6 +299,7 @@ export const meSchema = z.object({
 export const patchMeResultSchema = z.object({
     id: z.string(),
     pseudo: z.string(),
+    rankingPublic: z.boolean().optional(),
     avatarId: z.string().optional(),
     country: z.string().nullable().optional(),
     theme: z.string().optional(),
