@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ALL_CODES, hasGenerator, MAX_LEVEL, type ExerciseCode, type SessionMode } from '@ludoskul/shared';
+import { ALL_CODES, hasLocalGenerator, MAX_LEVEL, type ExerciseCode, type SessionMode } from '@ludoskul/shared/catalog';
 import { Mascot } from '../components/Mascot.js';
 import { LocalBackend, ServerBackend, type GameBackend } from '../game/backend.js';
 import { createGameStore } from '../game/gameStore.js';
@@ -58,7 +58,7 @@ export default function PlayPage() {
     const store = useMemo(() => {
         if (!isCode(code) || !mode) return null;
         const backend = makeBackend(forceOffline, localGuest);
-        if (backend.offline && (mode === 'ARCADE' || !hasGenerator(code))) return null;
+        if (backend.offline && (mode === 'ARCADE' || !hasLocalGenerator(code))) return null;
         return createGameStore({ code, mode, level, backend });
         // `run` force une nouvelle partie (Rejouer / Continuer).
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,7 +67,7 @@ export default function PlayPage() {
     if (!isCode(code) || !mode) return <Blocked text="Ce jeu n’existe pas (encore) !" />;
     if (!store) {
         const offlineArcade = mode === 'ARCADE';
-        return <Blocked text={offlineArcade ? messageFor('OFFLINE_ARCADE') : messageFor('NOT_PLAYABLE')} code={offlineArcade && hasGenerator(code) ? code : undefined} />;
+        return <Blocked text={offlineArcade ? messageFor('OFFLINE_ARCADE') : messageFor('NOT_PLAYABLE')} code={offlineArcade && hasLocalGenerator(code) ? code : undefined} />;
     }
     return (
         <GameView

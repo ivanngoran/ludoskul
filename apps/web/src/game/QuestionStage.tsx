@@ -1,5 +1,5 @@
 import { AnswerCard, TimerRing, type AnswerCardState } from '@ludoskul/ui';
-import type { InputMode } from '@ludoskul/shared';
+import type { InputMode } from '@ludoskul/shared/catalog';
 import { AssetView, OptionContent } from '../components/assets/AssetView.js';
 import { optionAriaLabel } from '../components/assets/helpers.js';
 import { ReadAloud } from '../components/ReadAloud.js';

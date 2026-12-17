@@ -1,15 +1,13 @@
 import {
-    generateQuestions,
-    hasGenerator,
+    hasLocalGenerator,
     timeLimitForLevel,
     trainingQuestionPoints,
-    trainingSeed,
     xpFromTrainingScore,
     type ExerciseCode,
     type GeneratedQuestion,
     type InputMode,
     type SessionMode,
-} from '@ludoskul/shared';
+} from '@ludoskul/shared/catalog';
 import { ApiError } from '../lib/api/client.js';
 import { endpoints } from '../lib/api/endpoints.js';
 import type { ActiveSession, CompleteResponse, QuestionDto, StopResponse } from '../lib/api/types.js';
@@ -196,7 +194,7 @@ export class LocalBackend implements GameBackend {
 
     async start(p: { code: ExerciseCode; mode: SessionMode; level: number }): Promise<StartResult> {
         if (p.mode === 'ARCADE') throw new ApiError(0, 'OFFLINE_ARCADE', messageFor('OFFLINE_ARCADE'));
-        if (!hasGenerator(p.code)) throw new ApiError(0, 'NOT_PLAYABLE', messageFor('NOT_PLAYABLE'));
+        if (!hasLocalGenerator(p.code)) throw new ApiError(0, 'NOT_PLAYABLE', messageFor('NOT_PLAYABLE'));
         this.code = p.code;
         return { sessionId: this.sessionId, level: p.level, blockIndex: 0 };
     }
@@ -214,6 +212,8 @@ export class LocalBackend implements GameBackend {
     }
 
     async questions(p: { level: number; blockIndex: number }): Promise<QuestionBatch> {
+        // Générateurs et banques chargés à la demande : ils ne pèsent pas sur le premier affichage.
+        const { generateQuestions, trainingSeed } = await import('@ludoskul/shared/generators');
         const seed = trainingSeed(this.sessionId, this.code, p.level, p.blockIndex);
         const generated = generateQuestions(this.code, p.level, seed);
         const questions: GameQuestion[] = generated.map((q) => {

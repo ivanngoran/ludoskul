@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ExerciseCode, SessionMode } from '@ludoskul/shared';
+import type { ExerciseCode, SessionMode } from '@ludoskul/shared/catalog';
 import { getAccessToken } from '../lib/api/client.js';
 import { endpoints } from '../lib/api/endpoints.js';
 import { readSlice, writeSlice } from '../lib/storage.js';

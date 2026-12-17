@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from 'zustand';
 import { Button } from '@ludoskul/ui';
-import { exerciseMeta, type InputMode } from '@ludoskul/shared';
+import { exerciseMeta, type InputMode } from '@ludoskul/shared/catalog';
 import { Confetti } from '../components/Confetti.js';
 import { HelpPanel } from '../components/HelpPanel.js';
 import { Modal } from '../components/Modal.js';

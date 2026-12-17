@@ -144,10 +144,12 @@ export const answerArcadeResponseSchema = z.object({
     levelCompleted: z.boolean(),
     levelBonus: z.number().int(),
     nextLevel: z.number().int().nullable(),
-    gameOver: z.boolean(),
+    /** 0 vie : niveau échoué, à réessayer (nouvelle tentative, vies remises à 3, score conservé — 07-§4). */
+    levelFailed: z.boolean(),
+    /** Tentative à jouer ensuite sur le niveau courant (0 = première). */
+    attempt: z.number().int(),
     /** 15/15 réussis : appeler `complete`. */
     finished: z.boolean(),
-    xpGained: z.number().int(),
     badges: z.array(z.string()),
 });
 

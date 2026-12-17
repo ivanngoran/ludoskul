@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
-import { exerciseMeta, hasGenerator, MAX_LEVEL, type ExerciseCode } from '@ludoskul/shared';
+import { exerciseMeta, hasLocalGenerator, MAX_LEVEL, type ExerciseCode } from '@ludoskul/shared/catalog';
 import { HelpPanel } from '../components/HelpPanel.js';
 import { Mascot } from '../components/Mascot.js';
 import { exerciseEmoji } from '../data/exerciseIcons.js';
@@ -38,7 +38,7 @@ function ExerciseSheet({ code }: { code: ExerciseCode }) {
     const resumable = active.data?.sessions.filter((s) => s.exerciseCode === code) ?? [];
 
     if (!meta) return null;
-    const playable = item?.playable ?? hasGenerator(code);
+    const playable = item?.playable ?? hasLocalGenerator(code);
     const lang = meta.subject === 'ANGLAIS' ? 'en-US' : 'fr-FR';
 
     return (

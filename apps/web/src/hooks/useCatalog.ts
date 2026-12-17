@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { EXERCISES, exerciseMeta, hasGenerator, helpFor, type ExerciseCode, type ExerciseHelp, type ExerciseMeta } from '@ludoskul/shared';
+import { EXERCISES, exerciseMeta, hasLocalGenerator, type ExerciseCode, type ExerciseHelp, type ExerciseMeta } from '@ludoskul/shared/catalog';
 import { endpoints } from '../lib/api/endpoints.js';
 import type { ExerciseListItem } from '../lib/api/types.js';
 import { useAuth } from '../stores/authStore.js';
@@ -18,7 +18,7 @@ export function mergeCatalog(server: ExerciseListItem[] | undefined, online: boo
     const byCode = new Map((server ?? []).map((e) => [e.code, e]));
     return EXERCISES.map((meta) => {
         const s = byCode.get(meta.code);
-        const playable = online && s ? (s.isActive ?? hasGenerator(meta.code)) : hasGenerator(meta.code);
+        const playable = online && s ? (s.isActive ?? hasLocalGenerator(meta.code)) : hasLocalGenerator(meta.code);
         return {
             ...meta,
             name: s?.name ?? meta.name,
@@ -58,7 +58,12 @@ export function useExerciseDetail(code: ExerciseCode) {
         enabled: isOnline(),
         staleTime: 5 * 60_000,
     });
-    const help = normalizeHelp(q.data?.help) ?? helpFor(code);
+    const local = useQuery({
+        queryKey: ['exercise-help-local', code],
+        queryFn: async () => (await import('@ludoskul/shared/generators')).helpFor(code),
+        staleTime: Infinity,
+    });
+    const help = normalizeHelp(q.data?.help) ?? local.data ?? null;
     const meta = exerciseMeta(code);
     return { meta, detail: q.data, help, loading: q.isLoading && isOnline() };
 }

@@ -71,7 +71,7 @@ describe('scoreArcadeRun (recalcul serveur)', () => {
     it('45/45 : 15 niveaux, bonus parfait, série max 45', () => {
         const s = scoreArcadeRun(run(15));
         expect(s.finished).toBe(true);
-        expect(s.gameOver).toBe(false);
+        expect(s.levelFailed).toBe(false);
         expect(s.levelsCleared).toBe(15);
         expect(s.correct).toBe(45);
         expect(s.maxStreak).toBe(45);
@@ -82,7 +82,7 @@ describe('scoreArcadeRun (recalcul serveur)', () => {
         expect(s.fast).toBe(45);
     });
 
-    it('3 erreurs au même niveau = game over, vies reset entre niveaux', () => {
+    it('3 erreurs au même niveau = niveau échoué, on réessaie (nouvelle tentative), score conservé', () => {
         const partial = scoreArcadeRun(run(2, { wrongAt: [[1, 0], [1, 1], [2, 0], [2, 1]] }));
         expect(partial.levelsCleared).toBe(2);
         expect(partial.level).toBe(3);
@@ -93,10 +93,34 @@ describe('scoreArcadeRun (recalcul serveur)', () => {
             { level: 2, questionIndex: 1, correct: false, timeMs: 9000 },
             { level: 2, questionIndex: 2, correct: false, timeMs: 9000 },
         ]);
-        expect(over.gameOver).toBe(true);
-        expect(over.lives).toBe(0);
+        expect(over.levelFailed).toBe(true);
+        expect(over.failures).toBe(1);
+        expect(over.level).toBe(2);
+        expect(over.attempt).toBe(1);
+        expect(over.lives).toBe(3);
+        expect(over.nextIndex).toBe(0);
         expect(over.levelsCleared).toBe(1);
         expect(over.streak).toBe(0);
+        const scoreAfterFail = over.score;
+        // Tentative 1 du niveau 2 réussie : le score continue de monter, niveau 3 débloqué.
+        const retry = scoreArcadeRun([
+            ...run(1),
+            { level: 2, questionIndex: 0, correct: false, timeMs: 9000 },
+            { level: 2, questionIndex: 1, correct: false, timeMs: 9000 },
+            { level: 2, questionIndex: 2, correct: false, timeMs: 9000 },
+            { level: 2, attempt: 1, questionIndex: 0, correct: true, timeMs: 2000 },
+            { level: 2, attempt: 1, questionIndex: 1, correct: true, timeMs: 2000 },
+            { level: 2, attempt: 1, questionIndex: 2, correct: true, timeMs: 2000 },
+        ]);
+        expect(retry.levelFailed).toBe(false);
+        expect(retry.level).toBe(3);
+        expect(retry.attempt).toBe(0);
+        expect(retry.clearedAtAttempt[1]).toBe(1);
+        expect(retry.score).toBeGreaterThan(scoreAfterFail);
+        // Une réponse de l'ancienne tentative après l'échec est hors séquence.
+        expect(() =>
+            scoreArcadeRun([...run(1), ...[0, 1, 2].map((i) => ({ level: 2, questionIndex: i, correct: false, timeMs: 9000 })), { level: 2, questionIndex: 0, correct: true, timeMs: 1000 }]),
+        ).toThrow();
     });
 
     it('série transverse et remise à 0 sur erreur', () => {

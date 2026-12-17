@@ -1,5 +1,5 @@
 import { Hearts } from '@ludoskul/ui';
-import { MAX_LEVEL, type SessionMode } from '@ludoskul/shared';
+import { MAX_LEVEL, type SessionMode } from '@ludoskul/shared/catalog';
 
 export interface HudProps {
     mode: SessionMode;

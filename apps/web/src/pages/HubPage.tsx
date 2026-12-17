@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ProgressBar } from '@ludoskul/ui';
-import { CATEGORY_LABELS, exerciseMeta, SUBJECTS, type ExerciseCategory, type Subject } from '@ludoskul/shared';
+import { CATEGORY_LABELS, exerciseMeta, SUBJECTS, type ExerciseCategory, type Subject } from '@ludoskul/shared/catalog';
 import { Mascot } from '../components/Mascot.js';
 import { SkeletonGrid } from '../components/Spinner.js';
 import { badgeDef } from '../data/badges.js';

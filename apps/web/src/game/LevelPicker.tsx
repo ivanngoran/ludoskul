@@ -1,4 +1,4 @@
-import { MAX_LEVEL } from '@ludoskul/shared';
+import { MAX_LEVEL } from '@ludoskul/shared/catalog';
 
 export interface LevelPickerProps {
     current: number;

@@ -1,4 +1,4 @@
-import type { ExerciseCode, InputMode, SessionMode } from '@ludoskul/shared';
+import type { ExerciseCode, InputMode, SessionMode } from '@ludoskul/shared/catalog';
 import { api, apiRequest } from './client.js';
 import type {
     ActiveSession,

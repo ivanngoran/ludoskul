@@ -15,6 +15,15 @@ async function flush() {
     });
 }
 
+/** Les générateurs locaux sont importés à la demande : on attend la fin du chargement. */
+async function ready(store: ReturnType<typeof createGameStore>) {
+    for (let i = 0; i < 100 && store.getState().phase === 'loading'; i++) {
+        await act(async () => {
+            await new Promise((r) => setTimeout(r, 10));
+        });
+    }
+}
+
 function mount(mode: 'TRAINING' | 'ARCADE' = 'TRAINING') {
     useNetStore.setState({ apiReachable: false, browserOnline: false });
     usePrefs.setState({ soundOn: false, reducedMotion: 'on' });
@@ -40,7 +49,7 @@ afterEach(() => {
 describe('écran de jeu (pointeur seul)', () => {
     it('affiche la question, 4 grandes cartes non focalisables et l’indicateur hors ligne', async () => {
         const { r, store } = mount();
-        await flush();
+        await ready(store);
         expect(store.getState().phase).toBe('question');
         const q = store.getState().questions[0];
         expect(r.container.textContent).toContain(q?.prompt ?? '###');
@@ -53,7 +62,7 @@ describe('écran de jeu (pointeur seul)', () => {
 
     it('un clic pointeur répond ; Entrée / « 1 » ne répondent pas', async () => {
         const { r, store, clock } = mount();
-        await flush();
+        await ready(store);
         const q = store.getState().questions[0];
         const answerButtons = [...r.container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => q?.options.some((o) => b.getAttribute('aria-label')?.includes(o) || b.textContent === o));
         const first = answerButtons[0] as HTMLButtonElement;

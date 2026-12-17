@@ -41,7 +41,7 @@ export async function dailyStatus(userId: string, now = new Date()): Promise<Dai
                     mode: 'ARCADE',
                     abandoned: false,
                     finishedAt: { gte: start, lt: end },
-                    OR: [{ completed: true }, { gameOver: true }],
+                    completed: true,
                 },
             })) > 0;
     }

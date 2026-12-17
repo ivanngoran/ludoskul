@@ -76,6 +76,8 @@ export function xpForPlayerLevel(level: number): number {
 /** Réponse arcade telle que stockée par le serveur (temps effectif retenu, en ms). */
 export interface ArcadeAnswerRecord {
     level: number;
+    /** Tentative du niveau (0 = première ; +1 après chaque échec, 07-§4 « Réessayer le niveau »). */
+    attempt?: number;
     questionIndex: number;
     correct: boolean;
     timeMs: number;
@@ -102,8 +104,14 @@ export interface ArcadeRunState {
     maxStreak: number;
     /** Nombre de réponses ⚡ (correctes en moins de 50 % du temps). */
     fast: number;
-    /** 0 vie : partie perdue. */
-    gameOver: boolean;
+    /** Tentative en cours sur le niveau courant (0 = première). */
+    attempt: number;
+    /** La dernière réponse a fait perdre le niveau (0 vie) : on réessaie le même niveau, vies remises à 3. */
+    levelFailed: boolean;
+    /** Nombre total d'échecs de niveau dans la partie. */
+    failures: number;
+    /** Tentative ayant permis de réussir chaque niveau (index = niveau - 1), -1 si pas encore réussi. */
+    clearedAtAttempt: number[];
     /** 15 niveaux réussis : partie à clôturer par `complete`. */
     finished: boolean;
 }
@@ -115,23 +123,27 @@ export interface ArcadeRunState {
  * Les réponses doivent former une séquence de jeu valide ; sinon une erreur est levée.
  */
 export function scoreArcadeRun(answers: readonly ArcadeAnswerRecord[], startLevel = 1): ArcadeRunState {
-    const sorted = [...answers].sort((a, b) => a.level - b.level || a.questionIndex - b.questionIndex);
+    const sorted = [...answers].sort((a, b) => a.level - b.level || (a.attempt ?? 0) - (b.attempt ?? 0) || a.questionIndex - b.questionIndex);
     let level = startLevel;
+    let attempt = 0;
     let lives = LIVES_PER_LEVEL;
     let nextIndex = 0;
+    let levelFailed = false;
+    let failures = 0;
+    const clearedAtAttempt: number[] = Array.from({ length: MAX_LEVEL }, () => -1);
     let streak = 0;
     let maxStreak = 0;
     let fast = 0;
     let correct = 0;
     let score = 0;
     let levelsCleared = 0;
-    let gameOver = false;
     let finished = false;
     const points: number[] = [];
     const levelBonuses: ArcadeRunState['levelBonuses'] = [];
     for (const a of sorted) {
-        if (gameOver || finished) throw new Error('Réponse après la fin de partie');
-        if (a.level !== level || a.questionIndex !== nextIndex) throw new Error('Réponse hors séquence');
+        if (finished) throw new Error('Réponse après la fin de partie');
+        if (a.level !== level || (a.attempt ?? 0) !== attempt || a.questionIndex !== nextIndex) throw new Error('Réponse hors séquence');
+        levelFailed = false;
         const limitMs = timeLimitForLevel(level) * 1000;
         let pts = 0;
         if (a.correct) {
@@ -148,8 +160,13 @@ export function scoreArcadeRun(answers: readonly ArcadeAnswerRecord[], startLeve
         score += pts;
         nextIndex += 1;
         if (lives <= 0) {
-            gameOver = true;
-            lives = 0;
+            // 07-§4 : niveau échoué → même niveau, nouvelle tentative (nouveau seed), vies remises, score conservé.
+            levelFailed = true;
+            failures += 1;
+            attempt += 1;
+            lives = LIVES_PER_LEVEL;
+            nextIndex = 0;
+            streak = 0;
             continue;
         }
         if (nextIndex >= QUESTIONS_PER_LEVEL) {
@@ -157,10 +174,12 @@ export function scoreArcadeRun(answers: readonly ArcadeAnswerRecord[], startLeve
             levelBonuses.push({ level, bonus, livesLeft: lives });
             score += bonus;
             levelsCleared += 1;
+            clearedAtAttempt[level - 1] = attempt;
             if (level >= MAX_LEVEL) {
                 finished = true;
             } else {
                 level += 1;
+                attempt = 0;
                 lives = LIVES_PER_LEVEL;
                 nextIndex = 0;
             }
@@ -183,7 +202,10 @@ export function scoreArcadeRun(answers: readonly ArcadeAnswerRecord[], startLeve
         streak,
         maxStreak,
         fast,
-        gameOver,
+        attempt,
+        levelFailed,
+        failures,
+        clearedAtAttempt,
         finished,
     };
 }

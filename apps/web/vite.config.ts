@@ -61,7 +61,7 @@ export default defineConfig(({ mode }) => {
             },
         },
         build: {
-            chunkSizeWarningLimit: 200,
+            chunkSizeWarningLimit: 460 // générateurs + banques (~440 kB) chargés seulement hors ligne,
             rollupOptions: {
                 // @ludoskul/shared est un « barrel » sans effets de bord : on n'embarque que ce qui est importé.
                 treeshake: {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ExerciseCode } from '@ludoskul/shared';
+import type { ExerciseCode } from '@ludoskul/shared/catalog';
 import { getAccessToken } from '../lib/api/client.js';
 import type { RankingEntry, RankingMe, RankingResponse } from '../lib/api/types.js';
 import { wsBase } from '../lib/env.js';

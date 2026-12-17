@@ -1,4 +1,4 @@
-import type { OptionsKind, QuestionAsset } from '@ludoskul/shared';
+import type { OptionsKind, QuestionAsset } from '@ludoskul/shared/catalog';
 import { AngleView, ClockFace, CoinsView, CubesStack, EmojiView, FractionView, GridBoard, NumberLine, PatternRow, RectView, SymmetryView, TriangleView } from './figures.js';
 import { Shape2D, Shape3D } from './shapes.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_LEVEL } from '@ludoskul/shared';
+import { MAX_LEVEL, type ExerciseCode } from '@ludoskul/shared/catalog';
 import { ApiError } from '../lib/api/client.js';
 import type { ActiveSession, CompleteResponse, StopResponse } from '../lib/api/types.js';
 import { LocalBackend, TIMEOUT_CHOICE, type AnswerInput, type AnswerOutcome, type GameBackend, type GameQuestion, type QuestionBatch } from './backend.js';
@@ -292,8 +292,8 @@ describe('mode hors ligne (LocalBackend)', () => {
         expect(store.getState()).toMatchObject({ phase: 'error', errorCode: 'OFFLINE_ARCADE' });
     });
 
-    it('exercice sans générateur → « bientôt »', async () => {
-        const store = createGameStore({ code: 'FRAC', mode: 'TRAINING', level: 1, backend: new LocalBackend() });
+    it('code inconnu sans générateur → « bientôt »', async () => {
+        const store = createGameStore({ code: 'NOPE' as ExerciseCode, mode: 'TRAINING', level: 1, backend: new LocalBackend() });
         await store.getState().start('mouse');
         expect(store.getState().errorCode).toBe('NOT_PLAYABLE');
     });

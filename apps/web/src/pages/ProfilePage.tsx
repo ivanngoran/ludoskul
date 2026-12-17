@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, ProgressBar } from '@ludoskul/ui';
-import { exerciseMeta } from '@ludoskul/shared';
+import { exerciseMeta } from '@ludoskul/shared/catalog';
 import { Mascot } from '../components/Mascot.js';
 import { AVATARS, avatarEmoji } from '../data/avatars.js';
 import { BADGES, badgeDef } from '../data/badges.js';

@@ -1,4 +1,4 @@
-import type { ExerciseHelp } from '@ludoskul/shared';
+import type { ExerciseHelp } from '@ludoskul/shared/catalog';
 import { ReadAloud } from './ReadAloud.js';
 import type { SpeechLang } from '../lib/speech.js';
 

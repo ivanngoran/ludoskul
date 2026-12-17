@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES, SUBJECTS } from '@ludoskul/shared';
+import { EXERCISES, SUBJECTS } from '@ludoskul/shared/catalog';
 import { mergeCatalog } from './useCatalog.js';
 
 describe('catalogue', () => {
-    it('44 exercices, 5 matières ; hors ligne seuls les générateurs locaux sont jouables', () => {
+    it('44 exercices, 5 matières ; tous jouables hors ligne (générateurs locaux)', () => {
         const items = mergeCatalog(undefined, false);
         expect(items).toHaveLength(44);
         expect(new Set(items.map((i) => i.subject))).toEqual(new Set(SUBJECTS.map((s) => s.code)));
-        expect(items.filter((i) => i.playable).map((i) => i.code).sort()).toEqual(['ADD', 'SHAPE_2D', 'SUB', 'SUITE', 'TAB', 'TIME']);
+        expect(items.every((i) => i.playable)).toBe(true);
     });
 
     it('en ligne : isActive du serveur et meilleurs scores fusionnés', () => {

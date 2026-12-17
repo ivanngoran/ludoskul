@@ -15,6 +15,7 @@ import {
     trainingSeed,
     trainingXpWithCap,
     xpFromArcadeScore,
+    type ArcadeAnswerRecord,
     type ArcadeRunState,
     type ExerciseCode,
     type GeneratedQuestion,
@@ -75,8 +76,14 @@ function round1(n: number): number {
     return Math.round(n * 10) / 10;
 }
 
+/**
+ * Seed d'un bloc. Arcade : `block` = tentative du niveau (0 = première) ; une nouvelle tentative après un échec
+ * régénère les questions avec un nouveau seed, même difficulté (07-§4).
+ */
 function seedFor(s: SessionWithCode, level: number, block: number): string {
-    return s.mode === 'ARCADE' ? arcadeSeed(s.seedBase, s.code, level) : trainingSeed(s.seedBase, s.code, level, block);
+    if (s.mode === 'TRAINING') return trainingSeed(s.seedBase, s.code, level, block);
+    const base = arcadeSeed(s.seedBase, s.code, level);
+    return block === 0 ? base : sha256Hex(`${base}:retry:${block}`);
 }
 
 /** Empreinte publique du bloc (affichage/debug) : ne permet pas de retrouver le seed. */
@@ -88,10 +95,10 @@ function questionsFor(s: SessionWithCode, level: number, block: number): Generat
     return generateQuestions(s.code, level, seedFor(s, level, block));
 }
 
-function arcadeRecords(answers: readonly Answer[]): Array<{ level: number; questionIndex: number; correct: boolean; timeMs: number }> {
+function arcadeRecords(answers: readonly Answer[]): ArcadeAnswerRecord[] {
     return answers
         .filter((a) => a.mode === 'ARCADE')
-        .map((a) => ({ level: a.level, questionIndex: a.questionIndex, correct: a.correct, timeMs: a.timeMs }));
+        .map((a) => ({ level: a.level, attempt: a.blockIndex, questionIndex: a.questionIndex, correct: a.correct, timeMs: a.timeMs }));
 }
 
 async function withCode(s: Session): Promise<SessionWithCode> {
@@ -113,7 +120,8 @@ function assertOpen(s: Session): void {
 }
 
 async function stateOf(db: Tx, s: SessionWithCode): Promise<SessionState> {
-    const block = s.mode === 'ARCADE' ? 0 : s.blockIndex;
+    // Arcade : blockIndex = tentative en cours du niveau (07-§4).
+    const block = s.blockIndex;
     const nextIndex = await db.answer.count({ where: { sessionId: s.id, level: s.level, blockIndex: block } });
     return {
         id: s.id,
@@ -214,8 +222,8 @@ export async function getQuestions(userId: string, id: string, query: { level?: 
     if (level !== s.level) {
         throw new GameError(409, 'LEVEL_LOCKED', s.mode === 'ARCADE' ? 'Termine d’abord le niveau en cours.' : 'Change de niveau entre deux blocs.');
     }
-    const block = s.mode === 'ARCADE' ? 0 : (query.block ?? s.blockIndex);
-    if ((s.mode === 'ARCADE' && (query.block ?? 0) !== 0) || block !== s.blockIndex) {
+    const block = query.block ?? s.blockIndex;
+    if (block !== s.blockIndex) {
         throw new GameError(409, 'BLOCK_LOCKED', 'Ce bloc de questions n’est pas disponible.');
     }
     const seed = seedFor(s, level, block);
@@ -309,12 +317,13 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
             const arcade = s.mode === 'ARCADE';
             let prev: ArcadeRunState | null = null;
             let expectedIndex: number;
-            const block = arcade ? 0 : s.blockIndex;
+            let block = s.blockIndex;
             if (arcade) {
                 prev = scoreArcadeRun(arcadeRecords(answers));
-                if (prev.finished || prev.gameOver) throw new GameError(409, 'SESSION_FINISHED', 'Cette partie est terminée.');
+                if (prev.finished) throw new GameError(409, 'SESSION_FINISHED', 'Cette partie est terminée.');
                 if (body.level !== prev.level) throw reject('LEVEL_MISMATCH', 'Ce niveau n’est pas le niveau en cours.');
-                if (body.blockIndex !== undefined && body.blockIndex !== 0) throw reject('BLOCK_MISMATCH', 'Bloc invalide.');
+                block = prev.attempt;
+                if (body.blockIndex !== undefined && body.blockIndex !== block) throw reject('BLOCK_MISMATCH', 'Cette tentative n’est pas la tentative en cours.');
                 expectedIndex = prev.nextIndex;
             } else {
                 if (body.level !== s.level) throw reject('LEVEL_MISMATCH', 'Ce niveau n’est pas le niveau en cours.');
@@ -357,7 +366,7 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
             };
 
             if (arcade && prev) {
-                const next = scoreArcadeRun([...arcadeRecords(answers), { level: body.level, questionIndex: body.index, correct, timeMs: effective }]);
+                const next = scoreArcadeRun([...arcadeRecords(answers), { level: body.level, attempt: block, questionIndex: body.index, correct, timeMs: effective }]);
                 const points = next.points.at(-1) ?? 0;
                 await tx.answer.create({
                     data: {
@@ -365,7 +374,7 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
                         sessionId: s.id,
                         mode: 'ARCADE',
                         level: body.level,
-                        blockIndex: 0,
+                        blockIndex: block,
                         questionIndex: body.index,
                         questionHash: body.questionHash,
                         chosen: timedOut ? '' : (body.chosen ?? ''),
@@ -383,6 +392,7 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
                     where: { id: s.id },
                     data: {
                         level: next.level,
+                        blockIndex: next.attempt,
                         lives: next.lives,
                         streak: next.streak,
                         maxStreak: next.maxStreak,
@@ -396,23 +406,8 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
                         servedAt: now,
                     },
                 });
-                const all = await tx.answer.findMany({ where: { sessionId: s.id }, select: { level: true, questionIndex: true, correct: true, fast: true } });
+                const all = await tx.answer.findMany({ where: { sessionId: s.id }, select: { level: true, blockIndex: true, questionIndex: true, correct: true, fast: true } });
                 const candidates = await arcadeAnswerBadges(tx, { userId, sessionId: s.id, exerciseId: s.exerciseId, prev, next, answers: all, now });
-                let xpGained = 0;
-                if (next.gameOver) {
-                    xpGained = xpFromArcadeScore(next.score);
-                    await creditXp(tx, userId, xpGained);
-                    await tx.session.update({ where: { id: s.id }, data: { gameOver: true, finishedAt: now, xpGained } });
-                    await recordArcadeEnd(tx, userId, s.exerciseId, {
-                        score: next.score,
-                        accuracy: accuracyPercent(next.correct, next.total),
-                        maxLevel: Math.max(s.maxLevel, next.level),
-                        completed: false,
-                        assisted: s.assisted,
-                        at: now,
-                    });
-                    candidates.push(...(await arcadeEndBadges(tx, { userId, completed: false, correct: next.correct, total: next.total, now })));
-                }
                 const badges = await awardBadges(tx, userId, candidates, now);
                 return {
                     mode: 'ARCADE',
@@ -426,9 +421,10 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
                     levelCompleted,
                     levelBonus: levelCompleted ? (next.levelBonuses.at(-1)?.bonus ?? 0) : 0,
                     nextLevel: levelCompleted && !next.finished ? next.level : null,
-                    gameOver: next.gameOver,
+                    // 07-§4 : niveau échoué → « Réessayer le niveau » (nouvelle tentative, vies remises à 3).
+                    levelFailed: next.levelFailed,
+                    attempt: next.attempt,
                     finished: next.finished,
-                    xpGained,
                     badges,
                 };
             }

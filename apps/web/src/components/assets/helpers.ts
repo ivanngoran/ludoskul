@@ -1,4 +1,4 @@
-import type { OptionsKind } from '@ludoskul/shared';
+import type { OptionsKind } from '@ludoskul/shared/catalog';
 
 /** Constantes et libellés des illustrations (séparés des composants pour le rechargement à chaud). */
 export const STROKE = '#1f2937';

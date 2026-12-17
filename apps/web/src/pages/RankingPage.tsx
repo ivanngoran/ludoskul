@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
-import { exerciseMeta, type ExerciseCode } from '@ludoskul/shared';
+import { exerciseMeta, type ExerciseCode } from '@ludoskul/shared/catalog';
 import { Mascot } from '../components/Mascot.js';
 import { Modal } from '../components/Modal.js';
 import { avatarEmoji } from '../data/avatars.js';

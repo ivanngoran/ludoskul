@@ -82,8 +82,8 @@ export interface ArcadeAnswerContext {
     exerciseId: string;
     prev: ArcadeRunState;
     next: ArcadeRunState;
-    /** Réponses de la session après la nouvelle réponse (niveau, index, correct, fast). */
-    answers: ReadonlyArray<{ level: number; questionIndex: number; correct: boolean; fast: boolean }>;
+    /** Réponses de la session après la nouvelle réponse (niveau, tentative = blockIndex, index, correct, fast). */
+    answers: ReadonlyArray<{ level: number; blockIndex: number; questionIndex: number; correct: boolean; fast: boolean }>;
     now: Date;
 }
 
@@ -91,9 +91,11 @@ export async function arcadeAnswerBadges(tx: Tx, ctx: ArcadeAnswerContext): Prom
     const out = [...streakBadges(ctx.next.streak), ...hourBadges(ctx.now)];
     if (ctx.next.levelsCleared <= ctx.prev.levelsCleared) return out;
     const lvl = ctx.prev.level;
-    const levelAnswers = ctx.answers.filter((a) => a.level === lvl);
+    // Réponses de la tentative qui a réussi chaque niveau (07-§4 : un niveau peut être réessayé).
+    const winning = (l: number) => ctx.answers.filter((a) => a.level === l && a.blockIndex === (ctx.next.clearedAtAttempt[l - 1] ?? -1));
+    const levelAnswers = winning(lvl);
     const flawless = (l: number): boolean => {
-        const as = ctx.answers.filter((a) => a.level === l);
+        const as = winning(l);
         return as.length === 3 && as.every((a) => a.correct);
     };
     out.push('FIRST_STEP');
@@ -120,10 +122,10 @@ export async function arcadeAnswerBadges(tx: Tx, ctx: ArcadeAnswerContext): Prom
     const flawlessLevels = await countOf(
         tx.$queryRaw<Array<{ n: bigint }>>`
             SELECT count(*) AS n FROM (
-                SELECT a."sessionId", a."level"
+                SELECT a."sessionId", a."level", a."blockIndex"
                 FROM "Answer" a JOIN "Session" s ON s."id" = a."sessionId"
                 WHERE s."userId" = ${ctx.userId} AND a."mode" = 'ARCADE'
-                GROUP BY 1, 2
+                GROUP BY 1, 2, 3
                 HAVING count(*) = 3 AND bool_and(a."correct")
             ) t`,
     );
@@ -134,10 +136,8 @@ export async function arcadeAnswerBadges(tx: Tx, ctx: ArcadeAnswerContext): Prom
             WHERE s."userId" = ${ctx.userId} AND a."mode" = 'ARCADE' AND a."fast" = true`,
     );
     if (fastTotal >= 10) out.push('SPEED_DEMON');
-    const failures = await tx.session.count({
-        where: { userId: ctx.userId, exerciseId: ctx.exerciseId, mode: 'ARCADE', gameOver: true, level: lvl, id: { not: ctx.sessionId } },
-    });
-    if (failures >= 2) out.push('COMEBACK');
+    // 07 COMEBACK : niveau réussi après 2 échecs (3e tentative ou plus).
+    if ((ctx.next.clearedAtAttempt[lvl - 1] ?? 0) >= 2) out.push('COMEBACK');
     out.push(...(await regularityBadges(tx, ctx.userId, ctx.now)));
     return out;
 }

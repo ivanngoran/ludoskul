@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { arcadeLevelBonus, MAX_LEVEL, QUESTIONS_PER_LEVEL, type ExerciseCode, type InputMode, type SessionMode } from '@ludoskul/shared';
+import { arcadeLevelBonus, MAX_LEVEL, QUESTIONS_PER_LEVEL, type ExerciseCode, type InputMode, type SessionMode } from '@ludoskul/shared/catalog';
 import { ApiError, errorMessage } from '../lib/api/client.js';
 import type { ActiveSession, CompleteResponse, StopResponse } from '../lib/api/types.js';
 import { TIMEOUT_CHOICE, type AnswerOutcome, type GameBackend, type GameQuestion } from './backend.js';

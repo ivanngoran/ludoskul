@@ -9,6 +9,7 @@ import {
     scoreArcadeRun,
     trainingSeed,
     xpFromArcadeScore,
+    sha256Hex,
     type ExerciseCode,
 } from '@ludoskul/shared';
 import { buildApp } from './app.js';
@@ -85,7 +86,10 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
     async function truth(sessionId: string, level: number, block = 0): Promise<Array<{ hash: string; answer: string; options: string[] }>> {
         const s = await prisma.session.findUniqueOrThrow({ where: { id: sessionId }, include: { exercise: { select: { code: true } } } });
         const code = s.exercise.code as ExerciseCode;
-        const seed = s.mode === 'ARCADE' ? arcadeSeed(s.seedBase, code, level) : trainingSeed(s.seedBase, code, level, block);
+        // Arcade : `block` = tentative du niveau (nouveau seed après un échec, 07-§4) ; par défaut la tentative en cours.
+        const attempt = s.mode === 'ARCADE' && s.level === level ? s.blockIndex : block;
+        const base = arcadeSeed(s.seedBase, code, level);
+        const seed = s.mode === 'ARCADE' ? (attempt === 0 ? base : sha256Hex(`${base}:retry:${attempt}`)) : trainingSeed(s.seedBase, code, level, block);
         return generateQuestions(code, level, seed);
     }
 
@@ -110,7 +114,7 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
             const res = await answer(token, sessionId, { level, index: i, questionHash: q.hash, chosen: wrong.includes(i) ? wrongOf(q) : q.answer, timeMs });
             expect(res.status).toBe(200);
             out.push(res.body);
-            if (res.body.gameOver) break;
+            if (res.body.levelFailed) break;
         }
         return out;
     }
@@ -197,25 +201,37 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
         expect((await prisma.progress.findFirstOrThrow({ where: { userId: kid.id } })).bestScoreArcade).toBe(0);
     }, 120_000);
 
-    it('arcade game over à 0 vie : partie close, XP créditée, jamais classée', async () => {
+    it('arcade niveau échoué à 0 vie : on réessaie le niveau avec de nouvelles questions, score conservé, COMEBACK', async () => {
         const u = await guest();
         const id = await create(u.token, 'TAB', 'ARCADE');
         await playArcadeLevel(u.token, id, 1);
+        const firstTry = await truth(id, 2);
         const results = await playArcadeLevel(u.token, id, 2, [0, 1, 2]);
         const last = must(results.at(-1));
-        expect(last).toMatchObject({ gameOver: true, lives: 0, finished: false, correct: false });
+        expect(last).toMatchObject({ levelFailed: true, attempt: 1, lives: 3, finished: false, correct: false });
         expect(typeof last.correctAnswer).toBe('string');
-        expect(last.xpGained).toBe(xpFromArcadeScore(last.score as number));
-        const s = await prisma.session.findUniqueOrThrow({ where: { id } });
-        expect(s.gameOver).toBe(true);
-        expect(s.finishedAt).not.toBeNull();
-        const after = await answer(u.token, id, { level: 2, index: 0, questionHash: 'x', chosen: 'x' });
-        expect(after.status).toBe(409);
-        expect(after.body.error.code).toBe('SESSION_FINISHED');
-        const complete = await call(u.token, 'POST', `/api/sessions/${id}/complete`, {});
-        expect(complete.status).toBe(409);
+        const scoreAfterFail = last.score as number;
+        let s = await prisma.session.findUniqueOrThrow({ where: { id } });
+        expect(s.finishedAt).toBeNull();
+        expect(s.blockIndex).toBe(1);
+        // L'ancienne tentative est refusée ; la nouvelle a un autre seed.
+        const stale = await answer(u.token, id, { level: 2, index: 0, questionHash: must(firstTry[0]).hash, chosen: must(firstTry[0]).answer });
+        expect(stale.status).toBe(422);
+        const retry = await truth(id, 2);
+        expect(retry.map((q) => q.hash)).not.toEqual(firstTry.map((q) => q.hash));
+        // Deuxième échec puis réussite à la 3e tentative → COMEBACK.
+        await playArcadeLevel(u.token, id, 2, [0, 1, 2]);
+        const won = await playArcadeLevel(u.token, id, 2);
+        const end = must(won.at(-1));
+        expect(end).toMatchObject({ levelCompleted: true, levelFailed: false, nextLevel: 3, lives: 3 });
+        expect(end.score as number).toBeGreaterThan(scoreAfterFail);
+        expect(end.badges).toContain('COMEBACK');
+        s = await prisma.session.findUniqueOrThrow({ where: { id } });
+        expect(s).toMatchObject({ level: 3, blockIndex: 0, levelsCleared: 2 });
+        // Abandon : progression partielle sauvegardée, jamais classée.
+        const ab = await call(u.token, 'POST', `/api/sessions/${id}/abandon`, {});
+        expect(ab.status).toBe(200);
         expect(await prisma.ranking.count({ where: { userId: u.id } })).toBe(0);
-        // Nouvelle partie possible aussitôt (plus de session active).
         await create(u.token, 'TAB', 'ARCADE');
     });
 

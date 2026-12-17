@@ -1,4 +1,4 @@
-import type { InputMode } from '@ludoskul/shared';
+import type { InputMode } from '@ludoskul/shared/catalog';
 
 /** Dernier type de pointeur utilisé (envoyé en `inputMode` à la création de session, 08-§3). */
 let last: InputMode = 'mouse';

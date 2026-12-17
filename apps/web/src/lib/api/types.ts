@@ -1,4 +1,4 @@
-import type { ExerciseCategory, ExerciseCode, ExerciseHelp, OptionsKind, QuestionAsset, SessionMode, Subject } from '@ludoskul/shared';
+import type { ExerciseCategory, ExerciseCode, ExerciseHelp, OptionsKind, QuestionAsset, SessionMode, Subject } from '@ludoskul/shared/catalog';
 
 /** Types des réponses API (contrats 08/08b/16 + compléments du 2026-12-16). Champs optionnels = tolérance. */
 
