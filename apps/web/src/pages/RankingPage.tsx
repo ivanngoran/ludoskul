@@ -30,7 +30,8 @@ function flag(country: string | null | undefined): string {
     return String.fromCodePoint(...[...country].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
 
-function Row({ e, me, onReport }: { e: RankingEntry; me: boolean; onReport?: (e: RankingEntry) => void }) {
+function Row({ e, onReport }: { e: RankingEntry; onReport?: (e: RankingEntry) => void }) {
+    const me = e.isMe;
     return (
         <li className={`flex min-h-[56px] items-center gap-3 rounded-2xl px-3 py-2 ${me ? 'border-2 border-primary bg-surface-2' : ''}`} aria-current={me ? 'true' : undefined}>
             <span className="w-10 text-center text-xl font-black tabular-nums">{MEDALS[e.rank - 1] ?? e.rank}</span>
@@ -45,7 +46,7 @@ function Row({ e, me, onReport }: { e: RankingEntry; me: boolean; onReport?: (e:
                 {formatNumber(e.score)}
                 <span className="block text-xs font-bold text-ink-soft">{Math.round(e.accuracy)} %</span>
             </span>
-            {onReport && e.userId && !me ? (
+            {onReport && !me ? (
                 <button type="button" className="min-h-[48px] min-w-[48px] rounded-xl text-lg" aria-label={`Signaler ${e.pseudo}`} onClick={() => onReport(e)}>
                     <span aria-hidden="true">⚑</span>
                 </button>
@@ -67,8 +68,9 @@ export default function RankingPage() {
     const code: ExerciseCode = fromParam ?? last?.code ?? playable[0]?.code ?? 'ADD';
     const [period, setPeriod] = useState<RankingPeriod>('week');
     const [reporting, setReporting] = useState<RankingEntry | null>(null);
+    const [comment, setComment] = useState('');
 
-    const { live } = useRankingSocket(code, online && period === 'week' && Boolean(user));
+    const { live } = useRankingSocket(code, online && period === 'week' && Boolean(user), user?.pseudo);
     const ranking = useQuery({
         queryKey: ['ranking', code, period],
         queryFn: () => endpoints.ranking(code, period, 100),
@@ -76,25 +78,27 @@ export default function RankingPage() {
         refetchInterval: live ? false : 15_000,
     });
     const around = useQuery({
-        queryKey: ['ranking-me', code],
-        queryFn: () => endpoints.rankingMe(code),
-        enabled: online && Boolean(user) && period === 'week',
+        queryKey: ['ranking-me', code, period],
+        queryFn: () => endpoints.rankingMe(code, period),
+        enabled: online && Boolean(user),
         refetchInterval: live ? 60_000 : 15_000,
     });
+    // Signalement par pseudo (09-§4 couche 4), jamais d'identifiant.
     const report = useMutation({
-        mutationFn: (v: { userId: string; reason: 'pseudo' | 'score' }) => endpoints.report(code, v.userId, v.reason),
+        mutationFn: (v: { pseudo: string; reason: 'pseudo' | 'score' }) =>
+            endpoints.report(code, { pseudo: v.pseudo, reason: v.reason, ...(comment.trim() ? { comment: comment.trim().slice(0, 280) } : {}) }),
         onSuccess: () => {
             toast('Merci, ton signalement a été envoyé. Un adulte va vérifier.', 'success');
             setReporting(null);
+            setComment('');
         },
         onError: (e) => toast(errorMessage(e), 'error'),
     });
 
     const meta = exerciseMeta(code);
     const entries = ranking.data?.entries ?? [];
-    const me = ranking.data?.me ?? null;
-    const myId = user?.id;
-    const inTop = entries.some((e) => e.userId && e.userId === myId);
+    const me = ranking.data?.me ?? around.data?.me ?? null;
+    const inTop = entries.some((e) => e.isMe);
     const aroundList = (around.data?.around ?? []).filter((e) => !entries.some((t) => t.rank === e.rank));
 
     return (
@@ -147,7 +151,10 @@ export default function RankingPage() {
                         <section className="card flex items-center gap-4 p-4" aria-label="Ma place">
                             <span className="text-4xl font-black tabular-nums">{me.rank}e</span>
                             <div className="flex-1">
-                                <p className="font-bold">Ta place {period === 'week' ? 'cette semaine' : ''}</p>
+                                <p className="font-bold">
+                                    {me.public ? `Ta place${period === 'week' ? ' cette semaine' : ''}` : 'Ton rang (privé)'}
+                                </p>
+                                {me.public ? null : <p className="text-sm text-ink-soft">Ton profil n’apparaît pas dans le top public : ce rang n’est visible que par toi.</p>}
                                 <p className="text-ink-soft">
                                     {formatNumber(me.score)} pts{typeof me.delta === 'number' && me.delta !== 0 ? ` · ${me.delta > 0 ? '▲' : '▼'} ${Math.abs(me.delta)}` : ''}
                                 </p>
@@ -176,7 +183,7 @@ export default function RankingPage() {
                         ) : entries.length ? (
                             <ol className="flex flex-col gap-1">
                                 {entries.map((e) => (
-                                    <Row key={`${e.rank}-${e.pseudo}`} e={e} me={Boolean(myId && e.userId === myId)} onReport={user ? setReporting : undefined} />
+                                    <Row key={`${e.rank}-${e.pseudo}`} e={e} onReport={user ? setReporting : undefined} />
                                 ))}
                             </ol>
                         ) : (
@@ -191,7 +198,7 @@ export default function RankingPage() {
                             </h2>
                             <ol className="flex flex-col gap-1">
                                 {aroundList.map((e) => (
-                                    <Row key={`a-${e.rank}-${e.pseudo}`} e={e} me={e.rank === around.data?.rank} onReport={setReporting} />
+                                    <Row key={`a-${e.rank}-${e.pseudo}`} e={e} onReport={setReporting} />
                                 ))}
                             </ol>
                         </section>
@@ -202,11 +209,15 @@ export default function RankingPage() {
 
             <Modal open={Boolean(reporting)} title={`Signaler ${reporting?.pseudo ?? ''}`} onClose={() => setReporting(null)}>
                 <p className="mb-3">Qu’est-ce qui ne va pas ?</p>
+                <label htmlFor="rk-comment" className="mb-1 block font-bold">
+                    Tu peux préciser (facultatif)
+                </label>
+                <textarea id="rk-comment" className="field mb-3 w-full" rows={2} maxLength={280} value={comment} onChange={(e) => setComment(e.target.value)} />
                 <div className="flex flex-col gap-2">
-                    <Button variant="secondary" block disabled={report.isPending} onClick={() => reporting?.userId && report.mutate({ userId: reporting.userId, reason: 'pseudo' })}>
+                    <Button variant="secondary" block disabled={report.isPending} onClick={() => reporting && report.mutate({ pseudo: reporting.pseudo, reason: 'pseudo' })}>
                         Pseudo pas gentil
                     </Button>
-                    <Button variant="secondary" block disabled={report.isPending} onClick={() => reporting?.userId && report.mutate({ userId: reporting.userId, reason: 'score' })}>
+                    <Button variant="secondary" block disabled={report.isPending} onClick={() => reporting && report.mutate({ pseudo: reporting.pseudo, reason: 'score' })}>
                         Score bizarre
                     </Button>
                     <Button variant="ghost" block onClick={() => setReporting(null)}>
