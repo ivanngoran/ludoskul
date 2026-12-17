@@ -1,196 +1,217 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-    arcadeLevelBonus,
-    arcadeQuestionPoints,
-    arcadeSeed,
-    createSessionSchema,
     answerSchema,
-    generateQuestions,
-    timeLimitForLevel,
-    trainingQuestionPoints,
-    trainingSeed,
+    completeSessionSchema,
+    dailyChallengeFor,
+    utcDateString,
+    createSessionSchema,
+    emptyBodySchema,
+    questionsQuerySchema,
+    sessionIdParamsSchema,
+    trainingLevelSchema,
     type ExerciseCode,
 } from '@ludoskul/shared';
+import { requireUserId } from '../modules/auth/session.js';
+import { exerciseIdOf } from '../modules/game/catalog.js';
+import { dailyStatus } from '../modules/game/daily.js';
+import type { GameDeps } from '../modules/game/deps.js';
+import {
+    GameError,
+    abandonSession,
+    activeSessions,
+    changeTrainingLevel,
+    completeSession,
+    createSession,
+    getQuestions,
+    isUniqueViolation,
+    stopSession,
+    submitAnswer,
+} from '../modules/game/sessions.js';
+import { parseOr400, sendError, userRateLimit } from '../modules/http.js';
+import { myRank, weekStartOf, zsetAdd } from '../modules/ranking/store.js';
 import { openApiSchemas } from './schemas.js';
 
-interface StoredSession {
-    id: string;
-    exerciseCode: ExerciseCode;
-    mode: 'ARCADE' | 'TRAINING';
-    level: number;
-    blockIndex: number;
-    seedBase: string;
-    score: number;
-    streak: number;
-    lives: number;
-    correct: number;
-    total: number;
+/** Traduit les erreurs métier en réponse `{error:{code,message,details?}}` (message FR, jamais de stack). */
+export async function handleGame<T>(reply: FastifyReply, fn: () => Promise<T>): Promise<T | FastifyReply> {
+    try {
+        return await fn();
+    } catch (err) {
+        if (err instanceof GameError) return sendError(reply, err.status, err.code, err.message, err.details);
+        // Course rare (double clic) : la contrainte unique (session, niveau, bloc, index) tranche.
+        if (isUniqueViolation(err)) return sendError(reply, 409, 'ALREADY_ANSWERED', 'Tu as déjà répondu à cette question.');
+        throw err;
+    }
 }
 
-const sessions = new Map<string, StoredSession>();
-
-function newId(prefix: string): string {
-    return `${prefix}_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+function sessionIdOf(req: FastifyRequest): string {
+    const p = req.params as { id?: unknown };
+    return typeof p.id === 'string' ? p.id.slice(0, 64) : '';
 }
 
-export async function sessionRoutes(app: FastifyInstance): Promise<void> {
-    app.post('/api/sessions', { schema: openApiSchemas.createSession }, async (req, reply) => {
-        const parsed = createSessionSchema.safeParse(req.body);
-        if (!parsed.success) {
-            return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Requête invalide' } });
-        }
-        const { exerciseCode, mode, level } = parsed.data;
-        const id = newId('sess');
-        const seedBase = `${id}:${exerciseCode}`;
-        sessions.set(id, {
-            id,
-            exerciseCode,
-            mode,
-            level: mode === 'ARCADE' ? 1 : (level ?? 1),
-            blockIndex: 0,
-            seedBase,
-            score: 0,
-            streak: 0,
-            lives: 3,
-            correct: 0,
-            total: 0,
-        });
-        return reply.status(201).send({
-            sessionId: id,
-            mode,
-            exerciseCode,
-            seedBase,
-            startLevel: mode === 'ARCADE' ? 1 : (level ?? 1),
-            serverTime: new Date().toISOString(),
+export async function sessionRoutes(app: FastifyInstance, deps: GameDeps): Promise<void> {
+    // 08-§7 : 10/min arcade, 20/min training (par utilisateur).
+    const createLimit = userRateLimit(
+        (key) => (key.endsWith('ARCADE') ? 10 : 20),
+        '1 minute',
+        (req) => ((req.body as { mode?: unknown } | undefined)?.mode === 'ARCADE' ? 'ARCADE' : 'TRAINING'),
+    );
+    // 08-§7 : 60/min arcade, 120/min training (mode lu en base, jamais depuis le client).
+    const answerLimit = userRateLimit(
+        (key) => (key.endsWith('ARCADE') ? 60 : 120),
+        '1 minute',
+        async (req) => {
+            const s = await deps.prisma.session.findUnique({ where: { id: sessionIdOf(req) }, select: { mode: true } });
+            return s?.mode ?? 'TRAINING';
+        },
+    );
+    const perUser = userRateLimit(60, '1 minute');
+
+    app.post('/api/sessions', { schema: openApiSchemas.createSession, config: createLimit }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const body = parseOr400(createSessionSchema, req.body, reply);
+        if (!body) return reply;
+        return handleGame(reply, async () => {
+            const state = await createSession(userId, body);
+            return reply.status(201).send({ ...state, sessionId: state.id, serverTime: new Date().toISOString() });
         });
     });
 
-    app.get('/api/sessions/active', { schema: openApiSchemas.activeSessions }, async () => ({ sessions: [...sessions.values()].slice(-5) }));
+    app.get('/api/sessions/active', { schema: openApiSchemas.activeSessions, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        return { sessions: await activeSessions(userId) };
+    });
 
-    app.get('/api/sessions/:id/questions', { schema: openApiSchemas.questions }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        const q = req.query as { level?: string; block?: string };
-        const level = Number(q.level ?? s.level);
-        const block = Number(q.block ?? s.blockIndex);
-        const seed = s.mode === 'ARCADE' ? arcadeSeed(id, s.exerciseCode, level) : trainingSeed(id, s.exerciseCode, level, block);
-        const all = generateQuestions(s.exerciseCode, level, seed);
-        const questions = all.map(({ answer: _answer, ...rest }) => {
-            void _answer;
-            return rest;
+    app.get('/api/sessions/:id/questions', { schema: openApiSchemas.questions, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        const query = parseOr400(questionsQuerySchema, req.query, reply);
+        if (!query) return reply;
+        return handleGame(reply, () => getQuestions(userId, params.id, query));
+    });
+
+    app.post('/api/sessions/:id/training-level', { schema: openApiSchemas.trainingLevel, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        const body = parseOr400(trainingLevelSchema, req.body, reply);
+        if (!body) return reply;
+        return handleGame(reply, () => changeTrainingLevel(userId, params.id, body.level));
+    });
+
+    app.post('/api/sessions/:id/answers', { schema: openApiSchemas.answers, config: answerLimit }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        const body = parseOr400(answerSchema, req.body, reply);
+        if (!body) return reply;
+        return handleGame(reply, async () => {
+            const out = await submitAnswer(userId, params.id, body);
+            await creditDailyIfDue(deps, req, userId, params.id);
+            return out;
         });
-        return {
-            mode: s.mode,
-            level,
-            blockIndex: block,
-            timeLimit: timeLimitForLevel(level),
-            indicative: s.mode === 'TRAINING',
-            seed,
-            lives: s.lives,
-            questions,
-        };
     });
 
-    app.post('/api/sessions/:id/training-level', { schema: openApiSchemas.trainingLevel }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        const { level } = (req.body ?? {}) as { level?: number };
-        if (!level || level < 1 || level > 15) {
-            return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Niveau 1-15 requis' } });
-        }
-        s.level = level;
-        s.blockIndex = 0;
-        return { level, blockIndex: 0, seed: trainingSeed(id, s.exerciseCode, level, 0) };
-    });
-
-    app.post('/api/sessions/:id/answers', { schema: openApiSchemas.answers }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        const parsed = answerSchema.safeParse(req.body);
-        if (!parsed.success) {
-            return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Réponse invalide' } });
-        }
-        const body = parsed.data;
-        if (body.inputMode === 'keyboard') {
-            return reply.status(422).send({ error: { code: 'KEYBOARD_NOT_ALLOWED', message: 'Clavier non autorisé en jeu (MVP)' } });
-        }
-        const seed = s.mode === 'ARCADE'
-            ? arcadeSeed(id, s.exerciseCode, body.level)
-            : trainingSeed(id, s.exerciseCode, body.level, body.blockIndex ?? s.blockIndex);
-        const expected = generateQuestions(s.exerciseCode, body.level, seed)[body.index];
-        if (!expected || expected.hash !== body.questionHash) {
-            return reply.status(422).send({ error: { code: 'ANSWER_REJECTED', message: 'Question inconnue ou expirée' } });
-        }
-        const limitMs = timeLimitForLevel(body.level) * 1000;
-        if (s.mode === 'ARCADE' && body.timeMs > limitMs + 1000) {
-            return reply.status(422).send({ error: { code: 'ANSWER_REJECTED', message: 'Temps dépassé' } });
-        }
-        const correct = body.chosen === expected.answer;
-        s.total += 1;
-        if (s.mode === 'ARCADE') {
-            if (correct) {
-                const pts = arcadeQuestionPoints({ level: body.level, streakBefore: s.streak, timeLeftMs: Math.max(0, limitMs - body.timeMs), correct: true });
-                s.score += pts;
-                s.streak += 1;
-                s.correct += 1;
-                return { mode: s.mode, correct: true, points: pts, streak: s.streak, lives: s.lives, score: s.score };
+    app.post('/api/sessions/:id/complete', { schema: openApiSchemas.complete, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        const body = parseOr400(completeSessionSchema, req.body, reply);
+        if (!body) return reply;
+        return handleGame(reply, async () => {
+            const weekStart = weekStartOf(new Date());
+            const before = await previousRank(deps, userId, params.id, weekStart);
+            const done = await completeSession(userId, params.id, body.assisted);
+            await creditDailyIfDue(deps, req, userId, params.id);
+            if (done.underReview) req.log.warn({ sessionId: done.sessionId }, 'arcade: session mise en revue (heuristiques 09-§4)');
+            let ranking = null;
+            if (done.eligible) {
+                const mine = await myRank(deps.prisma, { exerciseId: done.exerciseId, period: 'week', weekStart }, userId);
+                if (mine) {
+                    ranking = { exerciseCode: done.code, weekStart: weekStart.toISOString(), weekRank: mine.rank, weekScore: mine.score, public: mine.public };
+                    if (done.rankingChanged) await publishRankingChange(deps, done.code, userId, weekStart, before, mine);
+                }
             }
-            s.streak = 0;
-            s.lives = Math.max(0, s.lives - 1);
-            return { mode: s.mode, correct: false, points: 0, streak: 0, lives: s.lives, score: s.score };
-        }
-        if (correct) {
-            const pts = trainingQuestionPoints(body.level, Math.max(0, limitMs - body.timeMs));
-            s.score += pts;
-            s.streak += 1;
-            s.correct += 1;
-            return { mode: s.mode, correct: true, trainingPoints: pts, streakLocal: s.streak, tip: 'Bien joué !' };
-        }
-        s.streak = 0;
-        return { mode: s.mode, correct: false, trainingPoints: 0, streakLocal: 0, tip: `La réponse était ${expected.answer}` };
+            return {
+                mode: 'ARCADE' as const,
+                score: done.score,
+                correct: done.correct,
+                total: done.total,
+                accuracy: done.accuracy,
+                timeSpent: done.timeSpent,
+                xpGained: done.xpGained,
+                playerLevel: done.playerLevel,
+                badges: done.badges,
+                underReview: done.underReview,
+                ranking,
+            };
+        });
     });
 
-    app.post('/api/sessions/:id/complete', { schema: openApiSchemas.complete }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        if (s.mode !== 'ARCADE') {
-            return reply.status(400).send({ error: { code: 'VALIDATION_ERROR', message: 'Réservé au mode arcade' } });
-        }
-        const bonus = arcadeLevelBonus(15, s.lives);
-        return {
-            mode: s.mode,
-            score: s.score + bonus,
-            correct: s.correct,
-            total: s.total,
-            accuracy: s.total ? (s.correct / s.total) * 100 : 0,
-            xpGained: Math.floor(s.score / 10),
-            badges: [],
-            ranking: null,
-        };
+    app.post('/api/sessions/:id/stop', { schema: openApiSchemas.stop, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        if (!parseOr400(emptyBodySchema, req.body, reply)) return reply;
+        return handleGame(reply, async () => {
+            const { farming, ...out } = await stopSession(userId, params.id);
+            // 07-§9 : écrêtage XP anti-farm loggé sans PII (id de session uniquement).
+            if (farming) req.log.warn({ sessionId: params.id }, 'training: XP écrêté (anti-farm)');
+            return out;
+        });
     });
 
-    app.post('/api/sessions/:id/stop', { schema: openApiSchemas.stop }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        return {
-            mode: 'TRAINING',
-            questions: s.total,
-            accuracy: s.total ? (s.correct / s.total) * 100 : 0,
-            trainingScore: s.score,
-            xpGained: Math.min(Math.floor(s.score / 50), 200),
-            badges: [],
-        };
+    app.post('/api/sessions/:id/abandon', { schema: openApiSchemas.abandon, config: perUser }, async (req, reply) => {
+        const userId = await requireUserId(req, reply);
+        if (!userId) return reply;
+        const params = parseOr400(sessionIdParamsSchema, req.params, reply);
+        if (!params) return reply;
+        if (!parseOr400(emptyBodySchema, req.body, reply)) return reply;
+        return handleGame(reply, () => abandonSession(userId, params.id));
     });
+}
 
-    app.post('/api/sessions/:id/abandon', { schema: openApiSchemas.abandon }, async (req, reply) => {
-        const { id } = req.params as { id: string };
-        const s = sessions.get(id);
-        if (!s) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Session inconnue' } });
-        return { mode: s.mode, maxLevel: s.level, saved: true };
-    });
+/** Défi du jour : bonus XP crédité dès l'objectif atteint (best-effort, jamais bloquant pour la réponse). */
+async function creditDailyIfDue(deps: GameDeps, req: FastifyRequest, userId: string, sessionId: string): Promise<void> {
+    try {
+        const today = dailyChallengeFor(utcDateString(new Date()));
+        const s = await deps.prisma.session.findUnique({ where: { id: sessionId }, select: { exerciseId: true } });
+        if (s && s.exerciseId === (await exerciseIdOf(today.exerciseCode))) await dailyStatus(userId);
+    } catch (err) {
+        req.log.error({ err, sessionId }, 'défi du jour: crédit différé');
+    }
+}
+
+/** Rang hebdo avant validation (pour l'évènement `ranking:you-moved`). Best-effort. */
+async function previousRank(deps: GameDeps, userId: string, sessionId: string, weekStart: Date): Promise<number | null> {
+    const s = await deps.prisma.session.findUnique({ where: { id: sessionId }, select: { userId: true, exerciseId: true } });
+    if (!s || s.userId !== userId) return null;
+    const mine = await myRank(deps.prisma, { exerciseId: s.exerciseId, period: 'week', weekStart }, userId);
+    return mine?.rank ?? null;
+}
+
+async function publishRankingChange(
+    deps: GameDeps,
+    code: ExerciseCode,
+    userId: string,
+    weekStart: Date,
+    before: number | null,
+    mine: { rank: number; score: number; timeSpent: number; public: boolean },
+): Promise<void> {
+    // ZSET Redis (09-§5) : best-effort, Postgres reste la source de vérité.
+    await zsetAdd(deps.redis, code, weekStart, userId, mine.score, mine.timeSpent);
+    if (!deps.broadcaster) return;
+    deps.broadcaster.notify(code);
+    deps.broadcaster.youMoved(userId, code, before, mine.rank);
+    if (mine.public) {
+        const user = await deps.prisma.user.findUnique({ where: { id: userId }, select: { pseudo: true } });
+        if (user) deps.broadcaster.celebrate(code, userId, { pseudo: user.pseudo, score: mine.score, rank: mine.rank });
+    }
 }

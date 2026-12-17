@@ -9,6 +9,7 @@ import { verifyEmailCode, type OtpFailure } from '../modules/auth/otp.js';
 import { normalizePhone, phoneHash, verifyPhoneCode } from '../modules/phone/otp-phone.js';
 import { exchangeCode } from '../modules/oauth/provider.js';
 import { ensureUniquePseudo, findUserByEmail } from '../modules/auth/users.js';
+import { mergeGameData } from '../modules/game/merge.js';
 
 type UpgradeProof = z.infer<typeof upgradeProofSchema>;
 type UpgradeIdentity =
@@ -158,15 +159,11 @@ export async function guestRoutes(app: FastifyInstance): Promise<void> {
 export async function mergeGuestIntoUser(guestId: string, targetId: string, identityData: UpgradeIdentity | null): Promise<void> {
     const prisma = getPrisma();
     await prisma.$transaction(async (tx) => {
-        const guest = await tx.user.findUniqueOrThrow({ where: { id: guestId } });
-        await tx.session.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
-        await tx.ranking.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
-        await tx.progress.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
-        await tx.userBadge.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
+        // Jeu (sessions, classement, progression, badges, défis, XP) : fusion sans conflit d'unicité.
+        await mergeGameData(tx, guestId, targetId);
         await tx.device.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
         await tx.authRefresh.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
         await tx.family.updateMany({ where: { parentUserId: guestId }, data: { parentUserId: targetId } });
-        await tx.user.update({ where: { id: targetId }, data: { xp: { increment: guest.xp } } });
         if (identityData?.provider === 'email') {
             const clash = await tx.identity.findUnique({ where: { emailLower: identityData.emailLower } });
             if (!clash) {

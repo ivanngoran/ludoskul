@@ -1,62 +1,79 @@
 import type { FastifyInstance } from 'fastify';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { EXERCISES, timeLimitForLevel } from '@ludoskul/shared';
+import {
+    EXERCISES,
+    exerciseCodeParamsSchema,
+    exerciseListQuerySchema,
+    exerciseTtsQuerySchema,
+    hasGenerator,
+    helpFor,
+    timeLimitForLevel,
+} from '@ludoskul/shared';
+import { exerciseByCode } from '../modules/game/catalog.js';
+import type { GameDeps } from '../modules/game/deps.js';
+import { optionalUserId, parseOr400, sendError } from '../modules/http.js';
 import { openApiSchemas } from './schemas.js';
 
-const seedsDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'prisma', 'seeds');
-const seedBadges = JSON.parse(readFileSync(join(seedsDir, 'badges.json'), 'utf8')) as Array<{
-    code: string;
-    name: string;
-    description: string;
-    xpBonus: number;
-    icon: string;
-    requires?: string[];
-}>;
-
-export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
-    app.get('/api/exercises', { schema: openApiSchemas.exerciseList }, async (req) => {
-        const includeInactive = (req.query as { includeInactive?: string }).includeInactive === '1';
-        const list = EXERCISES.filter((e) => includeInactive || e.isPilot).map((e) => ({
+/**
+ * Catalogue (décision produit 2026-12-16 : 44 exercices actifs, 5 matières).
+ * `available` = générateur serveur présent ; sinon POST /api/sessions → 503 EXERCISE_UNAVAILABLE.
+ */
+export async function exerciseRoutes(app: FastifyInstance, deps: GameDeps): Promise<void> {
+    app.get('/api/exercises', { schema: openApiSchemas.exerciseList }, async (req, reply) => {
+        const query = parseOr400(exerciseListQuerySchema, req.query, reply);
+        if (!query) return reply;
+        // Meilleurs scores perso si Bearer valide (route publique sinon).
+        const userId = await optionalUserId(req);
+        const mine = new Map<string, { best: number; maxLevel: number; tq: number }>();
+        if (userId) {
+            const rows = await deps.prisma.progress.findMany({ where: { userId }, include: { exercise: { select: { code: true } } } });
+            for (const p of rows) mine.set(p.exercise.code, { best: p.bestScoreArcade, maxLevel: p.maxLevelArcade, tq: p.trainingQuestions });
+        }
+        const list = EXERCISES.filter((e) => (query.includeInactive === '1' || e.isActive) && (!query.subject || e.subject === query.subject)).map((e) => ({
             code: e.code,
             name: e.name,
+            description: e.description,
+            subject: e.subject,
             category: e.category,
             icon: e.icon,
             color: e.color,
             order: e.order,
-            bestScoreArcade: 0,
-            maxLevelArcade: 0,
-            trainingQuestions: 0,
+            isActive: e.isActive,
+            available: e.isActive && hasGenerator(e.code),
+            bestScoreArcade: mine.get(e.code)?.best ?? 0,
+            maxLevelArcade: mine.get(e.code)?.maxLevel ?? 0,
+            trainingQuestions: mine.get(e.code)?.tq ?? 0,
         }));
         return { exercises: list };
     });
 
     app.get('/api/exercises/:code', { schema: openApiSchemas.exerciseDetail }, async (req, reply) => {
-        const { code } = req.params as { code: string };
-        const found = EXERCISES.find((e) => e.code === code);
-        if (!found) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Exercice inconnu' } });
+        const params = exerciseCodeParamsSchema.safeParse(req.params);
+        const found = params.success ? exerciseByCode(params.data.code) : undefined;
+        if (!found) return sendError(reply, 404, 'NOT_FOUND', 'Exercice inconnu');
         return {
             code: found.code,
             name: found.name,
-            description: found.name,
-            levels: 15,
-            questionsPerLevel: 3,
-            modes: ['TRAINING', 'ARCADE'],
-            timeLimits: { '1-3': timeLimitForLevel(1), '4-6': timeLimitForLevel(4), '7-10': timeLimitForLevel(7), '11-15': timeLimitForLevel(11), training: 'indicatif' },
+            description: found.description,
+            subject: found.subject,
+            category: found.category,
+            icon: found.icon,
+            color: found.color,
+            available: found.isActive && hasGenerator(found.code),
+            levels: 15 as const,
+            questionsPerLevel: 3 as const,
+            modes: ['TRAINING', 'ARCADE'] as const,
+            timeLimits: { '1-3': 10, '4-6': 8, '7-10': 6, '11-15': 5, training: 'indicatif' } as const,
             timeLimitForLevel: timeLimitForLevel(1),
-            help: {},
+            help: helpFor(found.code),
         };
     });
 
-    app.get('/api/exercises/:code/tts', { schema: openApiSchemas.exerciseTts }, async (req) => {
-        const { code } = req.params as { code: string };
-        const { level, index } = req.query as { level?: string; index?: string };
-        return { audioSrc: `/audio/${code}/${level ?? 1}/${index ?? 0}.mp3`, fallbackTTS: true };
+    app.get('/api/exercises/:code/tts', { schema: openApiSchemas.exerciseTts }, async (req, reply) => {
+        const params = exerciseCodeParamsSchema.safeParse(req.params);
+        const found = params.success ? exerciseByCode(params.data.code) : undefined;
+        if (!found) return sendError(reply, 404, 'NOT_FOUND', 'Exercice inconnu');
+        const query = parseOr400(exerciseTtsQuerySchema, req.query, reply);
+        if (!query) return reply;
+        return { audioSrc: `/audio/${found.code}/${query.level ?? 1}/${query.index ?? 0}.mp3`, fallbackTTS: true as const };
     });
-
-    // BE-1.3 : référentiel badges 07-§5 (39 codes). Attribution serveur en BE-6.2.
-    app.get('/api/badges', { schema: openApiSchemas.badgeList }, async () => ({
-        badges: seedBadges.map((b) => ({ ...b, earned: false, earnedAt: null })),
-    }));
 }

@@ -6,3 +6,4 @@ export * from './generators/index.js';
 export { sha256Hex } from './generators/sha256.js';
 export * from './validators/index.js';
 export * from './scoring.js';
+export * from './daily.js';

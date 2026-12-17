@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifySchema } from 'fastify';
 import { z } from 'zod';
 import {
+    SUBJECTS,
     abandonResponseSchema,
     activeSessionsResponseSchema,
     answerResponseSchema,
@@ -11,20 +12,57 @@ import {
     configFlagsResponseSchema,
     createSessionResponseSchema,
     createSessionSchema,
+    dailyResponseSchema,
+    emptyBodySchema,
     errorResponseSchema,
+    exerciseCodeParamsSchema,
     exerciseDetailResponseSchema,
+    exerciseListQuerySchema,
     exerciseListResponseSchema,
+    exerciseTtsQuerySchema,
     exerciseTtsResponseSchema,
+    exportQuerySchema,
+    exportResponseSchema,
     healthResponseSchema,
+    progressItemSchema,
+    progressListResponseSchema,
+    progressSyncResponseSchema,
+    progressSyncSchema,
+    questionsQuerySchema,
     questionsResponseSchema,
+    rankingMeQuerySchema,
+    rankingMeResponseSchema,
+    rankingQuerySchema,
+    rankingReportResponseSchema,
+    rankingReportSchema,
+    rankingResponseSchema,
     readyResponseSchema,
+    sessionIdParamsSchema,
+    statsResponseSchema,
     stopResponseSchema,
     trainingLevelResponseSchema,
     trainingLevelSchema,
 } from '@ludoskul/shared';
 
+/** Schéma de réponse (forme produite par le serveur). */
 function json(schema: z.ZodType): unknown {
-    return z.toJSONSchema(schema, { target: 'openapi-3.0' });
+    return z.toJSONSchema(schema, { target: 'openapi-3.0', unrepresentable: 'any' });
+}
+
+/** Retire les `default` (appliqués par zod dans le handler ; AJV strict les refuse dans oneOf/anyOf). */
+function withoutDefaults(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(withoutDefaults);
+    if (node && typeof node === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(node)) if (k !== 'default') out[k] = withoutDefaults(v);
+        return out;
+    }
+    return node;
+}
+
+/** Schéma d'entrée (champs avec défaut = optionnels côté client). */
+function input(schema: z.ZodType): unknown {
+    return withoutDefaults(z.toJSONSchema(schema, { target: 'openapi-3.0', io: 'input', unrepresentable: 'any' }));
 }
 
 function err(...codes: number[]): Record<string, unknown> {
@@ -33,91 +71,111 @@ function err(...codes: number[]): Record<string, unknown> {
     return out;
 }
 
+function ok(code: number, description: string, schema: z.ZodType, errors: number[] = []): Record<string, unknown> {
+    return { [String(code)]: { description, content: { 'application/json': { schema: json(schema) } } }, ...err(...errors) };
+}
+
+const AUTH = [401, 429];
+const sessionParams = input(sessionIdParamsSchema);
+const codeParams = input(exerciseCodeParamsSchema);
+
+/** Schémas OpenAPI jeu/classement/progression (17-§1 : request + response typés). */
 export const openApiSchemas: Record<string, FastifySchema> = {
-    health: {
-        response: { 200: { description: 'Santé OK', content: { 'application/json': { schema: json(healthResponseSchema) } } } },
-    },
+    health: { response: ok(200, 'Santé OK', healthResponseSchema) },
     ready: {
         response: {
-            200: { description: 'Prêt', content: { 'application/json': { schema: json(readyResponseSchema) } } },
-            503: { description: 'Pas prêt (DB non branchée)', content: { 'application/json': { schema: json(readyResponseSchema) } } },
+            200: { description: 'Prêt (Postgres joignable ; Redis signalé)', content: { 'application/json': { schema: json(readyResponseSchema) } } },
+            503: { description: 'Pas prêt (Postgres injoignable)', content: { 'application/json': { schema: json(readyResponseSchema) } } },
         },
     },
-    exerciseList: {
-        response: { 200: { description: 'Catalogue', content: { 'application/json': { schema: json(exerciseListResponseSchema) } } } },
-    },
-    exerciseDetail: {
-        response: {
-            200: { description: 'Détail exercice', content: { 'application/json': { schema: json(exerciseDetailResponseSchema) } } },
-            ...err(404),
-        },
-    },
-    exerciseTts: {
-        response: { 200: { description: 'Manifeste TTS', content: { 'application/json': { schema: json(exerciseTtsResponseSchema) } } } },
-    },
-    badgeList: {
-        response: { 200: { description: 'Badges', content: { 'application/json': { schema: json(badgeListResponseSchema) } } } },
-    },
+    exerciseList: { querystring: input(exerciseListQuerySchema), response: ok(200, 'Catalogue (44 exercices)', exerciseListResponseSchema, [400, 429]) },
+    exerciseDetail: { params: codeParams, response: ok(200, 'Détail exercice + aide', exerciseDetailResponseSchema, [404, 429]) },
+    exerciseTts: { params: codeParams, querystring: input(exerciseTtsQuerySchema), response: ok(200, 'Manifeste TTS', exerciseTtsResponseSchema, [400, 404, 429]) },
+    badgeList: { response: ok(200, 'Badges (earned si Bearer valide)', badgeListResponseSchema, [429]) },
     createSession: {
-        body: json(createSessionSchema),
-        response: {
-            201: { description: 'Session créée', content: { 'application/json': { schema: json(createSessionResponseSchema) } } },
-            ...err(400, 429),
-        },
+        body: input(createSessionSchema),
+        response: ok(201, 'Session créée', createSessionResponseSchema, [400, ...AUTH, 409, 422, 503]),
     },
-    activeSessions: {
-        response: { 200: { description: 'Sessions actives', content: { 'application/json': { schema: json(activeSessionsResponseSchema) } } } },
-    },
+    activeSessions: { response: ok(200, 'Sessions actives', activeSessionsResponseSchema, AUTH) },
     questions: {
-        response: {
-            200: { description: 'Questions sans réponses', content: { 'application/json': { schema: json(questionsResponseSchema) } } },
-            ...err(404),
-        },
+        params: sessionParams,
+        querystring: input(questionsQuerySchema),
+        response: ok(200, 'Questions sans réponses', questionsResponseSchema, [400, ...AUTH, 404, 409]),
     },
     trainingLevel: {
-        body: json(trainingLevelSchema),
-        response: {
-            200: { description: 'Niveau training', content: { 'application/json': { schema: json(trainingLevelResponseSchema) } } },
-            ...err(400, 404),
-        },
+        params: sessionParams,
+        body: input(trainingLevelSchema),
+        response: ok(200, 'Niveau training', trainingLevelResponseSchema, [400, ...AUTH, 404, 409]),
     },
     answers: {
-        body: json(answerSchema),
-        response: {
-            200: { description: 'Réponse validée', content: { 'application/json': { schema: json(answerResponseSchema) } } },
-            ...err(400, 404, 422, 429),
-        },
+        params: sessionParams,
+        body: input(answerSchema),
+        response: ok(200, 'Réponse validée (bonne réponse + explication)', answerResponseSchema, [400, ...AUTH, 404, 409, 422]),
     },
     complete: {
-        body: json(completeSessionSchema),
-        response: {
-            200: { description: 'Session arcade terminée', content: { 'application/json': { schema: json(completeResponseSchema) } } },
-            ...err(400, 404),
-        },
+        params: sessionParams,
+        body: input(completeSessionSchema),
+        response: ok(200, 'Session arcade terminée', completeResponseSchema, [400, ...AUTH, 404, 409]),
     },
-    stop: {
-        response: {
-            200: { description: 'Session training arrêtée', content: { 'application/json': { schema: json(stopResponseSchema) } } },
-            ...err(404),
-        },
+    stop: { params: sessionParams, body: input(emptyBodySchema), response: ok(200, 'Session training arrêtée', stopResponseSchema, [400, ...AUTH, 404, 409]) },
+    abandon: { params: sessionParams, body: input(emptyBodySchema), response: ok(200, 'Session abandonnée', abandonResponseSchema, [400, ...AUTH, 404, 409]) },
+    progressList: { response: ok(200, 'Progression 2 volets', progressListResponseSchema, AUTH) },
+    progressOne: { params: codeParams, response: ok(200, 'Progression d’un exercice', progressItemSchema, [...AUTH, 404]) },
+    stats: { response: ok(200, 'Statistiques', statsResponseSchema, AUTH) },
+    progressSync: { body: input(progressSyncSchema), response: ok(200, 'Fusion locale/cloud', progressSyncResponseSchema, [400, ...AUTH]) },
+    daily: { response: ok(200, 'Défi du jour', dailyResponseSchema, AUTH) },
+    exportData: { querystring: input(exportQuerySchema), response: ok(200, 'Export RGPD complet', exportResponseSchema, [400, ...AUTH, 404]) },
+    ranking: {
+        params: codeParams,
+        querystring: input(rankingQuerySchema),
+        response: ok(200, 'Top public (arcade)', rankingResponseSchema, [400, 404, 429]),
     },
-    abandon: {
-        response: {
-            200: { description: 'Session abandonnée', content: { 'application/json': { schema: json(abandonResponseSchema) } } },
-            ...err(404),
-        },
+    rankingMe: {
+        params: codeParams,
+        querystring: input(rankingMeQuerySchema),
+        response: ok(200, 'Mon rang ± 3', rankingMeResponseSchema, [400, ...AUTH, 404]),
     },
-    configFlags: {
-        response: { 200: { description: 'Flags publics', content: { 'application/json': { schema: json(configFlagsResponseSchema) } } } },
+    rankingReport: {
+        params: codeParams,
+        body: input(rankingReportSchema),
+        response: ok(202, 'Signalement reçu', rankingReportResponseSchema, [400, ...AUTH, 404]),
     },
+    configFlags: { response: ok(200, 'Flags publics', configFlagsResponseSchema, [429]) },
 };
 
+const FLAGS_TTL_MS = 60_000;
+
 export async function configRoutes(app: FastifyInstance): Promise<void> {
-    app.get('/api/config/flags', { schema: openApiSchemas.configFlags }, async () => ({
-        pilote6: true,
-        providers: { google: true, apple: true, email: true, phone: true, guest: true },
-        tts: true,
-        ranking: true,
-        maintenance: false,
-    }));
+    let cache: { at: number; value: z.infer<typeof configFlagsResponseSchema> } | null = null;
+    // Kill-switch par variable d'environnement (`FLAG_<NOM>=0`), cache 60 s (BE-7.4).
+    const flag = (name: string, fallback = true): boolean => {
+        const v = process.env[`FLAG_${name}`];
+        return v === undefined ? fallback : v === '1' || v === 'true';
+    };
+    app.get('/api/config/flags', { schema: openApiSchemas.configFlags }, async (_req, reply) => {
+        if (!cache || Date.now() - cache.at > FLAGS_TTL_MS) {
+            cache = {
+                at: Date.now(),
+                value: {
+                    // Décision produit 2026-12-16 : tout le catalogue est actif (le pilote 6 n'est plus un filtre).
+                    pilote6: flag('PILOTE6', false),
+                    allExercises: true,
+                    subjects: SUBJECTS.map((s) => s.code),
+                    daily: flag('DAILY'),
+                    providers: {
+                        google: flag('PROVIDER_GOOGLE'),
+                        apple: flag('PROVIDER_APPLE'),
+                        email: flag('PROVIDER_EMAIL'),
+                        phone: flag('PROVIDER_PHONE'),
+                        guest: flag('PROVIDER_GUEST'),
+                    },
+                    tts: flag('TTS'),
+                    ranking: flag('RANKING'),
+                    maintenance: flag('MAINTENANCE', false),
+                },
+            };
+        }
+        void reply.header('cache-control', 'public, max-age=60');
+        return cache.value;
+    });
 }

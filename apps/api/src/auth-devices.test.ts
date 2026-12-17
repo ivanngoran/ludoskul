@@ -64,22 +64,22 @@ describe.runIf(dbReady)('BE-2.7 Devices + refresh rotation + logout', () => {
     it('rotation : ancien refresh révoqué, nouveau OK', async () => {
         const { token, refresh } = await registerUser();
         void token;
-        const rotated = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });
+        const rotated = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
         expect(rotated.statusCode).toBe(200);
         expect(rotated.json().accessToken).toBeDefined();
         const next = refreshFrom(rotated);
         expect(next).not.toBe(refresh);
-        const replay = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });
+        const replay = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
         expect(replay.statusCode).toBe(401);
         expect(replay.json()).toMatchObject({ error: { code: 'TOKEN_EXPIRED' } });
     });
 
     it('vol refresh (replay) → famille révoquée : le nouveau refresh est rejeté aussi', async () => {
         const { refresh } = await registerUser();
-        const rotated = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });
+        const rotated = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
         const next = refreshFrom(rotated);
-        await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });
-        const afterTheft = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${next}` } });
+        await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
+        const afterTheft = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${next}`, 'x-ludoskul-csrf': '1' } });
         expect(afterTheft.statusCode).toBe(401);
     });
 
@@ -91,10 +91,24 @@ describe.runIf(dbReady)('BE-2.7 Devices + refresh rotation + logout', () => {
         const logout = await app.inject({
             method: 'POST',
             url: '/api/auth/logout',
-            headers: { authorization: `Bearer ${token}`, cookie: `refreshToken=${refresh}` },
+            headers: { authorization: `Bearer ${token}`, cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' },
         });
         expect(logout.statusCode).toBe(204);
-        const after = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}` } });
+        const after = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
         expect(after.statusCode).toBe(401);
+    });
+
+    it('CSRF : refresh/logout par cookie sans en-tête X-Ludoskul-CSRF → 403 CSRF_REQUIRED (cookie intact)', async () => {
+        const { token, refresh } = await registerUser();
+        for (const url of ['/api/auth/refresh', '/api/auth/logout']) {
+            const res = await app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${token}`, cookie: `refreshToken=${refresh}` } });
+            expect(res.statusCode).toBe(403);
+            expect(res.json()).toEqual({ error: { code: 'CSRF_REQUIRED', message: 'Requête refusée : en-tête de sécurité manquant.' } });
+        }
+        const wrong = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '0' } });
+        expect(wrong.statusCode).toBe(403);
+        // Le refresh n'a pas été consommé par les tentatives refusées.
+        const ok = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
+        expect(ok.statusCode).toBe(200);
     });
 });
