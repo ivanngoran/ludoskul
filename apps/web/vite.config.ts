@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { pwaManifest, workboxOptions } from './src/pwa/config';
 
 /**
  * CSP opposable 10-§2, injectée au build uniquement (le serveur de dev injecte du CSS inline).
@@ -24,6 +26,8 @@ function cspPlugin(env: Record<string, string>): Plugin {
         "style-src 'self'",
         `connect-src ${connect}`,
         "img-src 'self' data:",
+        "manifest-src 'self'",
+        "worker-src 'self'",
         "media-src 'self'",
         "font-src 'self'",
         "object-src 'none'",
@@ -43,7 +47,22 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), 'VITE_');
     const apiTarget = process.env.LUDOSKUL_API_PROXY ?? 'http://localhost:3001';
     return {
-        plugins: [react(), cspPlugin(env)],
+        plugins: [
+            react(),
+            cspPlugin(env),
+            // PWA (22-§4, FE-7.1) : manifeste + service worker Workbox (précache du build, rien d'autre).
+            VitePWA({
+                registerType: 'prompt',
+                // Enregistrement via `virtual:pwa-register/react` (PwaUpdatePrompt) : aucun script en ligne (CSP).
+                injectRegister: false,
+                manifestFilename: 'manifest.webmanifest',
+                includeAssets: ['favicon.svg', 'icons/*.png'],
+                manifest: pwaManifest,
+                workbox: workboxOptions,
+                // Pas de service worker en dev : HMR et E2E (API simulée) restent inchangés.
+                devOptions: { enabled: false },
+            }),
+        ],
         server: {
             port: 5173,
             proxy: {
