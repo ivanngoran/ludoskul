@@ -6,10 +6,12 @@ import App from './App.js';
 import { isApiError } from './lib/api/client.js';
 import { applyPrefs, usePrefs } from './stores/prefsStore.js';
 import './lib/inputMode.js';
+import { initInstallListeners } from './pwa/install.js';
 import './styles/globals.css';
 
 applyPrefs(usePrefs.getState());
 usePrefs.subscribe((p) => applyPrefs(p));
+initInstallListeners();
 
 const queryClient = new QueryClient({
     defaultOptions: {

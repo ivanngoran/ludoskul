@@ -14,6 +14,7 @@ import { useAuth } from '../stores/authStore.js';
 import { isOnline } from '../stores/netStore.js';
 import { usePrefs, type FontScale, type MotionPref } from '../stores/prefsStore.js';
 import { toast } from '../stores/toastStore.js';
+import { InstallSettings } from '../pwa/InstallPrompt.js';
 
 const THEME_EMOJI: Record<ThemeName, string> = { clair: '☀️', sombre: '🌙', jungle: '🌴', espace: '🚀', contraste: '◐' };
 const PROVIDER_LABEL: Record<string, string> = { google: 'Google', apple: 'Apple', email: 'Email', phone: 'Téléphone', guest: 'Invité' };
@@ -342,6 +343,10 @@ export default function SettingsPage() {
                     </ul>
                 </Section>
             ) : null}
+
+            <Section id="s-app" title="Application">
+                <InstallSettings />
+            </Section>
 
             <Section id="s-data" title="Mes données">
                 {user ? (

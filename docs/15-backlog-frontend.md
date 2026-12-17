@@ -144,3 +144,4 @@
   Acceptation : Given offline complet Then training 100% + arcade avec resync avant dimanche pour ranking ; Given flag provider OFF Then bouton masqué + message ; Given Lighthouse Then budgets respectés.
   DoD : checklist 05 go/no-go cochée + runbook + monitoring 48h.
   État 2026-12-16 : offline training + file + resync + manifest + flags providers + landing/help/meta + 4 specs Playwright livrés ; restent service worker, Lighthouse CI, k6, 10 scénarios E2E complets.
+  État 2026-12-17 : PWA livrée (manifeste complet, icônes 192/512 + maskable + Apple, service worker Workbox en précache du build seulement, aucune réponse API/auth en cache, invite de mise à jour hors partie, invite d'installation discrète accueil + Réglages, nginx : en-têtes SW/manifeste) + spec `e2e-pwa` (`test:e2e:pwa`) ; restent Lighthouse CI, k6, 10 scénarios E2E complets.

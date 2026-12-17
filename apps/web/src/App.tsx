@@ -6,6 +6,7 @@ import { NetWatcher } from './components/NetWatcher.js';
 import { Splash } from './components/Spinner.js';
 import { Toaster } from './components/Toaster.js';
 import Landing from './pages/Landing.js';
+import { PwaUpdatePrompt } from './pwa/PwaUpdatePrompt.js';
 import { hasPlayer, useAuth } from './stores/authStore.js';
 
 const LoginPage = lazy(() => import('./pages/LoginPage.js'));
@@ -54,6 +55,7 @@ export default function App() {
     return (
         <ErrorBoundary>
             <NetWatcher />
+            <PwaUpdatePrompt />
             <Suspense fallback={<Splash />}>
                 <Routes>
                     <Route path="/" element={<Landing />} />

@@ -8,6 +8,7 @@ import { SkeletonGrid } from '../components/Spinner.js';
 import { badgeDef } from '../data/badges.js';
 import { exerciseEmoji } from '../data/exerciseIcons.js';
 import { useCatalog, type CatalogItem } from '../hooks/useCatalog.js';
+import { InstallCard } from '../pwa/InstallPrompt.js';
 import { endpoints } from '../lib/api/endpoints.js';
 import { levelProgress } from '../lib/xp.js';
 import { useAuth } from '../stores/authStore.js';
@@ -204,6 +205,8 @@ export default function HubPage() {
                     </section>
                 ))
             )}
+
+            <InstallCard />
         </div>
     );
 }
