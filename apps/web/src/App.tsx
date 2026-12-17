@@ -1,36 +1,126 @@
-import { Link, Route, Routes } from 'react-router-dom';
-import { Button } from '@ludoskul/ui';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
+import { Layout } from './components/Layout.js';
+import { NetWatcher } from './components/NetWatcher.js';
+import { Splash } from './components/Spinner.js';
+import { Toaster } from './components/Toaster.js';
+import Landing from './pages/Landing.js';
+import { hasPlayer, useAuth } from './stores/authStore.js';
 
-function Home() {
-  return (
-    <main className="mx-auto max-w-3xl p-6 text-center">
-      <h1 className="text-4xl font-black">🌟 Ludoskul</h1>
-      <p className="mt-2 text-lg">Maths ludiques 6-14 ans — 100% gratuit, zéro pub.</p>
-      <div className="mt-6 flex justify-center gap-4">
-        <Link to="/play?mode=TRAINING"><Button>🛠️ Entraînement</Button></Link>
-        <Link to="/play?mode=ARCADE"><Button>🏆 Arcade</Button></Link>
-      </div>
-      <p className="mt-6 text-sm text-slate-600">Phase 0 : monorepo scaffoldé avec pnpm + Turborepo.</p>
-    </main>
-  );
+const LoginPage = lazy(() => import('./pages/LoginPage.js'));
+const SavePage = lazy(() => import('./pages/SavePage.js'));
+const OAuthCallback = lazy(() => import('./pages/AuthCallbacks.js').then((m) => ({ default: m.OAuthCallback })));
+const MagicLink = lazy(() => import('./pages/AuthCallbacks.js').then((m) => ({ default: m.MagicLink })));
+const FamilyJoin = lazy(() => import('./pages/AuthCallbacks.js').then((m) => ({ default: m.FamilyJoin })));
+const HubPage = lazy(() => import('./pages/HubPage.js'));
+const ExercisePage = lazy(() => import('./pages/ExercisePage.js'));
+const PlayPage = lazy(() => import('./pages/PlayPage.js'));
+const RankingPage = lazy(() => import('./pages/RankingPage.js'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage.js'));
+const FamilyPage = lazy(() => import('./pages/FamilyPage.js'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.js'));
+const HelpPage = lazy(() => import('./pages/HelpPage.js'));
+const LegalPage = lazy(() => import('./pages/LegalPage.js'));
+const NotFound = lazy(() => import('./pages/NotFound.js'));
+
+/** Accès réservé à un joueur (compte, invité ou invité local) ; sinon /login?next=… (FE-2.1). */
+function RequirePlayer({ children }: { children: ReactNode }) {
+    const status = useAuth((s) => s.status);
+    const ok = useAuth(hasPlayer);
+    const location = useLocation();
+    if (status !== 'ready') return <Splash />;
+    if (!ok) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+    return <>{children}</>;
 }
 
-function Play() {
-  return (
-    <main className="mx-auto max-w-3xl p-6 text-center">
-      <h2 className="text-2xl font-bold">Que veux-tu faire ?</h2>
-      <p className="mt-2">Sélecteur de mode (FE-3.1) — à implémenter en Phase 2/3.</p>
-      <Link to="/" className="mt-4 inline-block underline">Accueil</Link>
-    </main>
-  );
+/** Accès réservé à un compte serveur (profil, famille, réglages du compte). */
+function RequireAccount({ children }: { children: ReactNode }) {
+    const status = useAuth((s) => s.status);
+    const user = useAuth((s) => s.user);
+    const localGuest = useAuth((s) => s.localGuest);
+    const location = useLocation();
+    if (status !== 'ready') return <Splash />;
+    if (!user && !localGuest) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+    return <>{children}</>;
 }
 
 export default function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/play" element={<Play />} />
-      <Route path="*" element={<Home />} />
-    </Routes>
-  );
+    const bootstrap = useAuth((s) => s.bootstrap);
+    useEffect(() => {
+        void bootstrap();
+    }, [bootstrap]);
+
+    return (
+        <ErrorBoundary>
+            <NetWatcher />
+            <Suspense fallback={<Splash />}>
+                <Routes>
+                    <Route path="/" element={<Landing />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/register" element={<LoginPage initialView="register" />} />
+                    <Route path="/auth/:provider/callback" element={<OAuthCallback />} />
+                    <Route path="/auth/magic" element={<MagicLink />} />
+                    <Route path="/family/join" element={<FamilyJoin />} />
+                    <Route
+                        path="/play/:code/:mode"
+                        element={
+                            <RequirePlayer>
+                                <PlayPage />
+                            </RequirePlayer>
+                        }
+                    />
+                    <Route element={<Layout />}>
+                        <Route
+                            path="/play"
+                            element={
+                                <RequirePlayer>
+                                    <HubPage />
+                                </RequirePlayer>
+                            }
+                        />
+                        <Route
+                            path="/play/:code"
+                            element={
+                                <RequirePlayer>
+                                    <ExercisePage />
+                                </RequirePlayer>
+                            }
+                        />
+                        <Route path="/ranking" element={<RankingPage />} />
+                        <Route path="/ranking/:code" element={<RankingPage />} />
+                        <Route
+                            path="/profile"
+                            element={
+                                <RequireAccount>
+                                    <ProfilePage />
+                                </RequireAccount>
+                            }
+                        />
+                        <Route
+                            path="/family"
+                            element={
+                                <RequireAccount>
+                                    <FamilyPage />
+                                </RequireAccount>
+                            }
+                        />
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route
+                            path="/save"
+                            element={
+                                <RequireAccount>
+                                    <SavePage />
+                                </RequireAccount>
+                            }
+                        />
+                        <Route path="/help" element={<HelpPage />} />
+                        <Route path="/legal/:doc" element={<LegalPage />} />
+                        <Route path="*" element={<NotFound />} />
+                    </Route>
+                </Routes>
+            </Suspense>
+            <Toaster />
+        </ErrorBoundary>
+    );
 }

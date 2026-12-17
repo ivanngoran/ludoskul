@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { pseudoTail } from './test/helpers.js';
 
 /** BE-2.5 Invité + upgrade sans perte (08b-§4) — DB live isolée. */
 
@@ -48,7 +49,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
     }
 
     it('guest créé avec device léger ; upgrade email conserve sessions/answers', async () => {
-        const guest = await createGuest(`Guest_${Date.now().toString(36).slice(-6)}`);
+        const guest = await createGuest(`Guest_${pseudoTail(6)}`);
         userIds.push(guest.id);
         const exercise = await prisma.exercise.findFirstOrThrow({ where: { code: 'ADD' } });
         const session = await prisma.session.create({
@@ -66,7 +67,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const upgrade = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${guest.token}` },
+            headers: { authorization: `Bearer ${guest.token}` },
             payload: { proof: { type: 'email', email, code } },
         });
         expect(upgrade.statusCode).toBe(200);
@@ -80,7 +81,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
     });
 
     it('double upgrade idempotent (guest=false → 200 already)', async () => {
-        const guest = await createGuest(`Guest2_${Date.now().toString(36).slice(-5)}`);
+        const guest = await createGuest(`Guest2_${pseudoTail(5)}`);
         userIds.push(guest.id);
         const email = `${uniq('upgrade2')}` + '@example.fr';
         emails.push(email);
@@ -88,7 +89,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const first = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${guest.token}` },
+            headers: { authorization: `Bearer ${guest.token}` },
             payload: { proof: { type: 'email', email, code: codeRes.json().debug.code } },
         });
         expect(first.statusCode).toBe(200);
@@ -96,7 +97,7 @@ describe.runIf(dbReady)('BE-2.5 Invité + upgrade sans perte', () => {
         const second = await app.inject({
             method: 'POST',
             url: '/api/auth/guest/upgrade',
-            headers: { authorization: `****** ${token2}` },
+            headers: { authorization: `Bearer ${token2}` },
             payload: { proof: { type: 'email', email, code: '000000' } },
         });
         expect(second.statusCode).toBe(200);

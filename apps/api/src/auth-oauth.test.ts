@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { oauthStart, pseudoTail, registerVerified } from './test/helpers.js';
 import { clearMockCodes, registerMockCode } from './modules/oauth/provider.js';
 
 /** BE-2.3 OAuth Google + Apple (08b-§4) — mocks OIDC, DB live isolée. */
@@ -31,11 +32,9 @@ describe.runIf(dbReady)('BE-2.3 OAuth Google + Apple URL/callback/link', () => {
     });
 
     async function callbackFlow(provider: 'google' | 'apple', code: string) {
-        const urlRes = await app.inject({ method: 'GET', url: `/api/auth/oauth/${provider}/url` });
-        expect(urlRes.statusCode).toBe(200);
-        expect(urlRes.json().url).toContain('code_challenge');
-        const state = urlRes.json().state as string;
-        return app.inject({ method: 'GET', url: `/api/auth/oauth/${provider}/callback?code=${code}&state=${state}` });
+        const start = await oauthStart(app, provider);
+        expect(start.url).toContain('code_challenge');
+        return app.inject({ method: 'GET', url: `/api/auth/oauth/${provider}/callback?code=${code}&state=${start.state}`, cookies: start.cookies });
     }
 
     it('Google : création puis login même sub → 200 même user', async () => {
@@ -63,6 +62,31 @@ describe.runIf(dbReady)('BE-2.3 OAuth Google + Apple URL/callback/link', () => {
         expect(res.statusCode).toBe(400);
     });
 
+    it('M2 : state lié au navigateur (cookie signé) — sans cookie, cookie d’un autre flux, autre fournisseur ou cookie forgé → 400', async () => {
+        registerMockCode('google-code-4', { sub: 'google-sub-4', email: 'csrf4@example.fr', emailVerified: true });
+        const victim = await oauthStart(app, 'google');
+        const attacker = await oauthStart(app, 'google');
+        // Login CSRF : la victime reçoit le code/state de l'attaquant mais porte son propre cookie.
+        const swapped = await app.inject({ method: 'GET', url: `/api/auth/oauth/google/callback?code=google-code-4&state=${attacker.state}`, cookies: victim.cookies });
+        expect(swapped.statusCode).toBe(400);
+        expect(swapped.json()).toMatchObject({ error: { code: 'OAUTH_STATE_INVALID' } });
+        const noCookie = await app.inject({ method: 'GET', url: `/api/auth/oauth/google/callback?code=google-code-4&state=${victim.state}` });
+        expect(noCookie.statusCode).toBe(400);
+        const forged = await app.inject({
+            method: 'GET',
+            url: `/api/auth/oauth/google/callback?code=google-code-4&state=${victim.state}`,
+            cookies: { oauthState: `google:${victim.state}` },
+        });
+        expect(forged.statusCode).toBe(400);
+        const apple = await oauthStart(app, 'apple');
+        const crossProvider = await app.inject({ method: 'GET', url: `/api/auth/oauth/google/callback?code=google-code-4&state=${apple.state}`, cookies: apple.cookies });
+        expect(crossProvider.statusCode).toBe(400);
+        // Le code n'a pas été consommé par les tentatives refusées : le bon couple passe.
+        const ok = await app.inject({ method: 'GET', url: `/api/auth/oauth/google/callback?code=google-code-4&state=${victim.state}`, cookies: victim.cookies });
+        expect(ok.statusCode).toBe(201);
+        userIds.push(ok.json().user.id as string);
+    });
+
     it('Apple relay : identité séparée (emailLower null)', async () => {
         registerMockCode('apple-relay-1', { sub: 'apple-relay-sub', email: 'relay@privaterelay.appleid.com', emailVerified: true, isRelay: true });
         const res = await callbackFlow('apple', 'apple-relay-1');
@@ -80,11 +104,20 @@ describe.runIf(dbReady)('BE-2.3 OAuth Google + Apple URL/callback/link', () => {
         userIds.push(userId);
         const token = created.json().accessToken as string;
         registerMockCode('google-link-2', { sub: 'google-link-sub', email: 'linkme@example.fr', emailVerified: true });
+        const start = await oauthStart(app, 'google');
+        const withoutState = await app.inject({
+            method: 'POST',
+            url: '/api/auth/oauth/google/link',
+            headers: { authorization: `Bearer ${token}` },
+            payload: { code: 'google-link-2' },
+        });
+        expect(withoutState.statusCode).toBe(400);
         const dup = await app.inject({
             method: 'POST',
             url: '/api/auth/oauth/google/link',
-            headers: { authorization: `****** ${token}` },
-            payload: { code: 'google-link-2' },
+            headers: { authorization: `Bearer ${token}` },
+            cookies: start.cookies,
+            payload: { code: 'google-link-2', state: start.state },
         });
         expect(dup.statusCode).toBe(409);
         expect(dup.json()).toMatchObject({ error: { code: 'ALREADY_LINKED' } });
@@ -92,11 +125,7 @@ describe.runIf(dbReady)('BE-2.3 OAuth Google + Apple URL/callback/link', () => {
 
     it('fusion email vérifié : OAuth lie le User existant (pas de doublon)', async () => {
         const email = `fusion_oauth_${Date.now().toString(36)}@example.fr`;
-        const reg = await app.inject({
-            method: 'POST',
-            url: '/api/auth/register',
-            payload: { email, pseudo: `FOa_${Date.now().toString(36).slice(-6)}`, password: 'secret12' },
-        });
+        const reg = await registerVerified(app, { email, pseudo: `FOa_${pseudoTail(6)}`, password: 'secret12' });
         expect(reg.statusCode).toBe(201);
         const userId = reg.json().user.id as string;
         userIds.push(userId);

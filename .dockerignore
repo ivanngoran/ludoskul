@@ -1,0 +1,13 @@
+# Contexte de build Docker (racine) : ni dépendances locales, ni artefacts, ni secrets.
+.git
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/playwright-report
+**/test-results
+**/storybook-static
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log

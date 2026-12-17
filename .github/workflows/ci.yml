@@ -8,6 +8,10 @@ on:
     - cron: '0 6 1 * *'
   workflow_dispatch:
 
+# Moindre privilège (revue sécurité) : lecture seule du dépôt pour tous les jobs.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,21 +29,40 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
+      TURBO_TELEMETRY_DISABLED: 1
       DATABASE_URL: postgresql://ludoskul:ludoskul@localhost:5432/ludoskul
+      SHADOW_DATABASE_URL: postgresql://ludoskul:ludoskul@localhost:5432/ludoskul_shadow
+      REDIS_URL: redis://localhost:6379
+      # Secrets jetables propres à la CI (aucune valeur réelle).
+      JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere-else-9876543210
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
         with:
-          version: 10
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ludoskul/api exec prisma validate
-      - run: pnpm --filter @ludoskul/api exec prisma migrate diff --from-migrations ./prisma/migrations --to-schema-datamodel ./prisma/schema.prisma --shadow-database-url "$DATABASE_URL" --exit-code
+      # Base « shadow » dédiée : migrate diff la vide et la recrée, jamais la base de travail.
+      - run: PGPASSWORD=ludoskul psql -h localhost -U ludoskul -d ludoskul -c 'CREATE DATABASE ludoskul_shadow'
+      - run: pnpm --filter @ludoskul/api exec prisma migrate diff --from-migrations ./prisma/migrations --to-schema-datamodel ./prisma/schema.prisma --shadow-database-url "$SHADOW_DATABASE_URL" --exit-code
       - run: pnpm --filter @ludoskul/api exec prisma migrate deploy
+      # Le seed et ses contrôles importent @ludoskul/shared compilé.
+      - run: pnpm --filter @ludoskul/shared build
       - run: pnpm --filter @ludoskul/api db:seed
       - run: pnpm --filter @ludoskul/api db:seed:check
       - run: pnpm lint
@@ -53,13 +76,13 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
         with:
-          version: 10
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: anchore/sbom-action@v0
@@ -67,7 +90,7 @@ jobs:
           path: ./
           format: spdx-json
           output-file: sbom.spdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-spdx
           path: sbom.spdx.json

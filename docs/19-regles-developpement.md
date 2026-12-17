@@ -44,4 +44,4 @@
 
 `dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `db:migrate`, `db:seed`, `openapi:gen`, `openapi:check`, `storybook`. Voir 05 pour le détail par phase.
 
-Docker-ready (manquant à implémenter en Phase 0 — voir BE-1.2) : `apps/api/Dockerfile` (Node 20-slim, `prisma migrate deploy` au start, healthcheck `/health`), `apps/web/Dockerfile` (build Vite + Nginx statique), `docker-compose.yml` local (api+web+postgres16+redis7). Images < 300 Mo (api) / < 50 Mo (web). Aucun secret dans l'image.
+Docker (revue sécurité 2026-12, builds à construire depuis la racine) : `apps/api/Dockerfile` (Node 22-slim, `NODE_ENV=production`, utilisateur non root, `prisma migrate deploy` au start, healthcheck `/health`), `apps/web/Dockerfile` (build Vite Node 22 + Nginx durci `apps/web/nginx.conf` : CSP, HSTS, X-Frame-Options, cache `/assets`), `docker-compose.yml` local (api+web+postgres16+redis7, ports liés à 127.0.0.1, Redis protégé par mot de passe, secrets fournis par l'environnement). Images < 300 Mo (api) / < 50 Mo (web). Aucun secret dans l'image.

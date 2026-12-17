@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { familyChildSchema, familyJoinQuerySchema, patchChildSchema } from '@ludoskul/shared';
+import { familyChildSchema, familyJoinBodySchema, patchChildSchema } from '@ludoskul/shared';
+import { pseudoGuard } from '../modules/auth/pseudo-guard.js';
 import { z } from 'zod';
 import { getPrisma } from '../modules/auth/db.js';
 import {
@@ -14,29 +15,42 @@ import {
 import { REFRESH_COOKIE, refreshCookieOptions, requireUserId } from '../modules/auth/session.js';
 import { authSchemas } from './auth-schemas.js';
 import { ensureUniquePseudo } from '../modules/auth/users.js';
+import { HOUR_MS, enforceLimits } from '../modules/limits.js';
+
+/** Plafond d'enfants par parent (revue M7). */
+export const MAX_CHILDREN_PER_PARENT = 10;
+/** Version du texte de consentement parental (20-§1) horodatée dans Family. */
+export const PARENTAL_CONSENT_VERSION = 'v1';
 
 /**
  * BE-2.8 Famille + consentement + rankingPublic (08b-§2, 10-§2).
- * - POST family/children (****** parent vérifié) : crée User isChild + consentement.
+ * - POST family/children (Bearer parent vérifié) : crée User isChild + consentement.
  * - GET family/children : progression par enfant (arcade + training).
  * - POST family/invite : code/QR court 10 min one-shot (table OtpChallenge).
- * - GET family/join?token : connexion enfant sur appareil partagé.
+ * - POST family/join {token} : connexion enfant sur appareil partagé (page front + POST, jamais GET).
  * - PATCH family/children/:id {rankingPublic} (parent seul, explicite).
  * - Règles FR 15 ans : jamais email/tél enfant ; rankingPublic=false défaut.
+ * - Revue M7 : un profil enfant ne crée pas d'enfant ; 10 enfants max ; consentement explicite `consent: true`.
  */
 
 export async function familyRoutes(app: FastifyInstance): Promise<void> {
-    app.post('/api/family/children', { schema: authSchemas.createChild }, async (req, reply) => {
+    app.post('/api/family/children', { schema: authSchemas.createChild, preValidation: pseudoGuard }, async (req, reply) => {
         const parentId = await requireUserId(req, reply);
         if (!parentId) return;
         const parsed = familyChildSchema.safeParse(req.body);
         if (!parsed.success) {
-            return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Pseudo ou année de naissance invalide'));
+            return reply
+                .status(400)
+                .send(errorBody('VALIDATION_ERROR', 'Pseudo, année de naissance et case de consentement parental requis'));
         }
         const prisma = getPrisma();
-        const parent = await prisma.user.findUnique({ where: { id: parentId }, select: { guest: true } });
-        if (!parent || parent.guest) {
+        const parent = await prisma.user.findUnique({ where: { id: parentId }, select: { guest: true, isChild: true } });
+        if (!parent || parent.guest || parent.isChild) {
             return reply.status(403).send(errorBody('PARENTAL_CONSENT_REQUIRED', 'Un compte parent vérifié est requis pour créer un profil enfant'));
+        }
+        const count = await prisma.user.count({ where: { parentId } });
+        if (count >= MAX_CHILDREN_PER_PARENT) {
+            return reply.status(409).send(errorBody('CHILDREN_LIMIT', `Tu as déjà ${MAX_CHILDREN_PER_PARENT} profils enfants : supprime-en un pour en créer un nouveau.`));
         }
         const pseudo = await ensureUniquePseudo(parsed.data.pseudo);
         const child = await prisma.user.create({
@@ -49,7 +63,7 @@ export async function familyRoutes(app: FastifyInstance): Promise<void> {
             },
             select: { id: true, pseudo: true, birthYear: true, rankingPublic: true },
         });
-        await prisma.family.create({ data: { parentUserId: parentId, childUserId: child.id, consentText: 'v1' } });
+        await prisma.family.create({ data: { parentUserId: parentId, childUserId: child.id, consentText: PARENTAL_CONSENT_VERSION, consentAt: new Date() } });
         return reply.status(201).send({ child });
     });
 
@@ -96,11 +110,12 @@ export async function familyRoutes(app: FastifyInstance): Promise<void> {
         return { token, expiresIn: 600 };
     });
 
-    app.get('/api/family/join', { schema: authSchemas.familyJoin }, async (req, reply) => {
-        const parsed = familyJoinQuerySchema.safeParse(req.query);
+    app.post('/api/family/join', { schema: authSchemas.familyJoin }, async (req, reply) => {
+        const parsed = familyJoinBodySchema.safeParse(req.body);
         if (!parsed.success) {
             return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Code famille invalide'));
         }
+        if (!(await enforceLimits(app.limiter, reply, [{ key: `famj:ip:${req.ip}`, max: 30, windowMs: HOUR_MS }]))) return reply;
         const prisma = getPrisma();
         const challenge = await prisma.otpChallenge.findFirst({ where: { tokenHash: sha256Hex(`family:${parsed.data.token}`) } });
         if (!challenge || challenge.consumedAt) {
@@ -113,7 +128,11 @@ export async function familyRoutes(app: FastifyInstance): Promise<void> {
         if (!childId) {
             return reply.status(422).send(errorBody('INVALID_OTP', 'Code famille invalide ou déjà utilisé.'));
         }
-        await prisma.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: new Date() } });
+        // Usage unique atomique (deux scans simultanés du QR → un seul gagne).
+        const consumed = await prisma.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: new Date() } });
+        if (consumed.count !== 1) {
+            return reply.status(422).send(errorBody('INVALID_OTP', 'Code famille invalide ou déjà utilisé. Demande un nouveau code au parent.'));
+        }
         const child = await prisma.user.findUnique({ where: { id: childId } });
         if (!child) {
             return reply.status(404).send(errorBody('NOT_FOUND', 'Profil enfant introuvable'));

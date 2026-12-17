@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { pseudoTail, registerVerified } from './test/helpers.js';
 import { registerMockCode } from './modules/oauth/provider.js';
 
 /** BE-2.6 Identities link/unlink + garde dernier moyen (08b-§4). */
@@ -45,8 +46,8 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
     async function registerUser() {
         const email = `${uniq('idn')}` + '@example.fr';
         emails.push(email);
-        const pseudo = `Idn_${Date.now().toString(36).slice(-6)}`;
-        const reg = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email, pseudo, password: 'secret12' } });
+        const pseudo = `Idn_${pseudoTail(6)}`;
+        const reg = await registerVerified(app, { email, pseudo, password: 'secret12' });
         expect(reg.statusCode).toBe(201);
         return { id: reg.json().user.id as string, token: reg.json().accessToken as string, email };
     }
@@ -60,13 +61,13 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
         const id = verify.json().user.id as string;
         userIds.push(id);
         const token = verify.json().accessToken as string;
-        const list = await app.inject({ method: 'GET', url: '/api/auth/identities', headers: { authorization: `****** ${token}` } });
+        const list = await app.inject({ method: 'GET', url: '/api/auth/identities', headers: { authorization: `Bearer ${token}` } });
         expect(list.statusCode).toBe(200);
         expect(list.json().identities.map((i: { provider: string }) => i.provider)).toContain('email');
         const unlink = await app.inject({
             method: 'DELETE',
             url: '/api/auth/identities/email',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
         });
         expect(unlink.statusCode).toBe(409);
         expect(unlink.json()).toMatchObject({ error: { code: 'LAST_AUTH_METHOD' } });
@@ -82,14 +83,14 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
         const link = await app.inject({
             method: 'POST',
             url: '/api/auth/oauth/google/link',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
             payload: { code: 'google-unlink-1' },
         });
         void link;
         const unlink = await app.inject({
             method: 'DELETE',
             url: '/api/auth/identities/google',
-            headers: { authorization: `****** ${token}` },
+            headers: { authorization: `Bearer ${token}` },
         });
         expect([204, 404]).toContain(unlink.statusCode);
     });

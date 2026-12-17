@@ -10,7 +10,7 @@ applyTo:
 
 ## Stack et emplacements
 
-- Node 20 + Fastify 5 (décision 13-L1) + TS 5 strict + Prisma 5 + PostgreSQL 16 + Redis 7 + Socket.io 4. Schéma unique `apps/api/prisma/schema.prisma`, entry `apps/api/src/app.ts`.
+- Node 22 + Fastify 5 (décision 13-L1) + TS 5 strict + Prisma 5 + PostgreSQL 16 + Redis 7 + Socket.io 4. Schéma unique `apps/api/prisma/schema.prisma`, entry `apps/api/src/app.ts`.
 - Générateurs déterministes dans `packages/shared/src/generators/` (même code front/back). Jamais de logique métier dupliquée : importer depuis `packages/shared`.
 
 ## Contrats d'abord

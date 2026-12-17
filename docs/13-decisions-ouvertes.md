@@ -51,6 +51,14 @@
 - Changement code minimal : typage `setErrorHandler((err: FastifyError, ...))` (Fastify 5 type `err: unknown` par défaut). Contrats 08/08b inchangés, `openapi:check` vert.
 - Reste hors prod (dev-only, non bloquant) : `tinypool` via `vitest 3` (2 critical) + `braces` via `tailwindcss 3/chokidar` (1 high, sans patch). Audit prod (`pnpm audit --prod`) = 0 high/critical. Montée `vitest 4` / `tailwindcss 4` reportée en v1.1 (risque régression).
 
+## M. Finalisation produit — TRANCHÉ (2026-12-16, propriétaire)
+
+- Tout le catalogue est actif : 26 exercices de maths + 18 exercices dans 4 nouvelles matières (français, sciences, histoire-géo/EMC, anglais), soit 44 exercices. Le flag `pilote6` vaut `false`.
+- Écart assumé avec la recommandation A (pilote 6) : décision du propriétaire de livrer le produit complet.
+- Arcade (07-§4) : un niveau échoué (3 vies perdues) relance le niveau avec de nouvelles questions (`attempt`), score conservé, sans fin de partie.
+- Revue de sécurité indépendante + correctifs : voir 10-§2.1. Relecture factuelle des contenus faite ; une validation humaine par un enseignant (18-§4) reste recommandée avant ouverture publique.
+- Le dépôt GitHub est public alors que J recommande « privé MVP » : à arbitrer par le propriétaire.
+
 ## Prochaine étape (version 2026-09-28 : A-D tranchées le 2026-09-17, E-K appliquées le 2026-09-24)
 
 - A-D : voir §A-D ci-dessus (pilote 6, parent simple, TTS, 100 % gratuit).

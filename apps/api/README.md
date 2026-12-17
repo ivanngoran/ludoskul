@@ -7,7 +7,7 @@ devices + refresh rotation, famille + consentement, profil, fusion.
 
 ## Prérequis
 
-- Node 20 LTS + pnpm 10
+- Node 22 LTS + pnpm 10
 - Postgres 16 local **ou** Docker Desktop
 
 ## 1. Postgres local isolé
@@ -39,31 +39,37 @@ pnpm --filter @ludoskul/api db:seed:check
 pnpm --filter @ludoskul/api dev
 ```
 
+> `NODE_ENV` est obligatoire (`development` dans `.env.example`) : sans lui l'API refuse de démarrer.
+> Les codes OTP / liens magiques ne sont renvoyés dans la réponse (`debug`) qu'en test, ou en
+> développement avec `LUDOSKUL_DEV_MOCKS=1`. Redis de `docker-compose.yml` : mot de passe
+> `REDIS_PASSWORD` (voir l'en-tête du fichier). Pile Docker complète : fournir `JWT_SECRET`,
+> `JWT_REFRESH_SECRET`, `OTP_PEPPER`, `DATA_ENC_KEY` (sinon l'API, en production, refuse de démarrer).
+
 Santé :
 
 - `GET http://localhost:3001/health` → `{ok:true}` <50ms
 - `GET http://localhost:3001/ready` → `{ok:true, db, redis}`
-- `GET http://localhost:3001/api/docs` → Swagger
+- `GET http://localhost:3001/api/docs` → Swagger (hors production uniquement)
 - `GET http://localhost:3001/api/exercises` → 6 pilotes
 - `GET http://localhost:3001/api/exercises?includeInactive=1` → 26
 - `GET http://localhost:3001/api/badges` → 39
 
-Auth (BE-EPIC-2, 08b-§4) — hors prod, `debug:{code,magicToken}` retourné
+Auth (BE-EPIC-2, 08b-§4) — en test ou avec `LUDOSKUL_DEV_MOCKS=1`, `debug:{code,magicToken}` retourné
 (provider mail/SMS mock, jamais loggé) :
 
 - `POST /api/auth/email/code {email,purpose}` → 200 générique
 - `POST /api/auth/email/verify {email,code,pseudo?}` → 201/200 + tokens
-- `GET /api/auth/email/magic?token=` → one-shot
-- `POST /api/auth/register|login` + `POST /api/auth/password/forgot|reset`
+- `POST /api/auth/email/magic {token}` → one-shot (jamais en query string)
+- `POST /api/auth/register` (202, compte créé à la vérification du code) + `login` + `POST /api/auth/password/forgot|reset`
 - `GET /api/auth/oauth/:provider/url` + `GET .../callback?code&state`
-  (mocks : `OAUTH_MOCK=1` + code pré-enregistré côté serveur)
+  (mocks : `NODE_ENV=test` + `OAUTH_MOCK=1`, ou `LUDOSKUL_DEV_MOCKS=1` en développement)
 - `POST /api/auth/phone/code|verify` (WhatsApp puis SMS même code)
-- `POST /api/auth/guest` + `POST /api/auth/guest/upgrade` (****** + preuve)
+- `POST /api/auth/guest` + `POST /api/auth/guest/upgrade` (Bearer + preuve)
 - `GET|DELETE /api/auth/identities[/:provider]` (garde dernier moyen)
 - `POST /api/auth/refresh|logout` + `GET|DELETE /api/auth/devices[/:id]`
 - `GET|PATCH|DELETE /api/auth/me` + `POST /api/auth/merge/confirm`
 - `POST|GET /api/family/children` + `PATCH|DELETE /api/family/children/:id`
-- `POST /api/family/invite` + `GET /api/family/join?token=`
+- `POST /api/family/invite` + `POST /api/family/join {token}`
 
 ## 3. Migrations (dès Docker OK)
 

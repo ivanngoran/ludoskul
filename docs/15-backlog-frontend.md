@@ -5,7 +5,7 @@
 
 ## FE-EPIC-1 — Fondations web + design system pointeur
 
-- [ ] **FE-1.1 Scaffold app + API client + stores + routing**
+- [x] **FE-1.1 Scaffold app + API client + stores + routing**
   Objectif : app démarrable, routée, connectée API/WS, offline-aware.
   Faire : Vite React TS + Router (`/login,/otp,/register,/family,/,/play,/ranking/:code,/profile,/settings,/help`), client API (baseURL ENV, access 15min mémoire, refresh auto, retry 1× 401, request-id, messages FR), stores Zustand (`authStore` user/providers/guest/devices, `exerciseStore` arcade, `trainingStore` blocs, `syncStore` file offline + `sessions/active`), Socket.io client (`/ranking`, rooms par exo, fallback polling 15s).
   Endpoints requis — Lecture : santé API ; Lecture : exercices (grille) ; Lecture : profil courant (rehydratation).
@@ -18,8 +18,9 @@
   Endpoints requis — Lecture : manifeste TTS par exo (audioSrc) ; Lecture : help par exo.
   Acceptation : Storybook 4 thèmes × 3 breakpoints ; test clavier en jeu sans effet (1-4/Entrée/Tab ignorés) ; cibles mesurées ≥ seuils ; reduced-motion coupe confetti/bounce.
   DoD : stories + snapshots Chromatic + audit axe hors jeu 0 bloquant.
+  État 2026-12-16 : composants + 5 thèmes (contraste AA testé) livrés dans `packages/ui` ; restent Storybook/Chromatic et l'audit axe.
 
-- [ ] **FE-1.3 Layout + erreurs + sauvegarde locale visible**
+- [x] **FE-1.3 Layout + erreurs + sauvegarde locale visible**
   Objectif : coquille robuste + état sync compris par enfant.
   Faire : `Layout` (header 56px pseudo/avatar/mode 🛠️/🏆, footer Profil/Classements), `ErrorBoundary` + toast FR + retry (jamais page blanche), skeleton <200ms, banner `Hors ligne`/`Non sauvegardé ☁️❌ [Sauvegarder]` (guest), `syncStore` (localStorage `ludo:v1` après chaque réponse + IndexedDB assets/historique 10 blocs + migration).
   Endpoints requis — Lecture : sessions actives (reprise) ; Modification : sync progress (merge).
@@ -28,28 +29,28 @@
 
 ## FE-EPIC-2 — Auth UI (4 providers + invité + famille)
 
-- [ ] **FE-2.1 Écran login + routing protégé**
+- [x] **FE-2.1 Écran login + routing protégé**
   Objectif : entrée <2 min, choix clair, reprise après login.
   Faire : `/login` 4 gros boutons pointeur `[G Google][Apple][✉️ Email][💬 Téléphone/WhatsApp]` + `[Jouer sans compte ⏩]` + mentions âge/parent/CGU ; `<PrivateRoute>` ( arcade/training/ranking/profile), retour profond après auth ; boutons OAuth officiels + loader `Vérification…`.
   Endpoints requis — Lecture : URL OAuth par provider (création de l'intention) ; Création : session OAuth (callback) ; Création : session invité ; Lecture : profil courant.
   Acceptation : Given non connecté When `/play` Then `/login?next=/play` puis retour ; Given provider KO Then message FR + alternatives ; Given invité Then accès jeu + bandeau.
   DoD : E2E 5 entrées + deep-link.
 
-- [ ] **FE-2.2 Email OTP + password + magic link**
+- [x] **FE-2.2 Email OTP + password + magic link**
   Objectif : enfant sans Google/téléphone joue, parent peut mettre un mot de passe.
   Faire : `/otp-email` (champ + `[Envoyer le code]`, messages génériques anti-énumération), 6 cases + pavé tactile + collage + timer resend 60s + lien magique (deep-link one-shot), `/register` (pseudo 3-16 + password ≥8+chiffre pour parents) + forgot/reset via OTP.
   Endpoints requis — Création : envoi code email ; Création : vérification code (création/liaison session) ; Création : register/login password ; Modification : reset password via OTP.
   Acceptation : Given email inconnu/register Then mêmes 200 génériques ; When code expiré/6e essai/resend précoce Then messages FR exacts (08b) ; When collage code Then auto-rempli.
   DoD : E2E register+login+reset + tests limites.
 
-- [ ] **FE-2.3 Téléphone/WhatsApp OTP + fallback SMS**
+- [x] **FE-2.3 Téléphone/WhatsApp OTP + fallback SMS**
   Objectif : parent/enseignant sans email sous la main.
   Faire : `PhoneInput` (drapeau + E.164 + exemple), `[Envoyer]` → `{channel:whatsapp|sms,expiresIn,resendIn}`, 6 cases, `[Renvoyer]`, `[Recevoir par SMS au lieu de WhatsApp]`, `[Changer de numéro]`, numéro masqué affiché.
   Endpoints requis — Création : envoi code téléphone (choix canal) ; Création : vérification code ; Lecture : état resend.
   Acceptation : Given numéro invalide Then `PHONE_INVALID` FR ; When WhatsApp non distribué Then proposition SMS même code ; When cooldown Then compteur + bouton désactivé.
   DoD : E2E mocks WhatsApp→SMS + limites 5/h.
 
-- [ ] **FE-2.4 OAuth callbacks + identités + devices + famille + upgrade**
+- [x] **FE-2.4 OAuth callbacks + identités + devices + famille + upgrade**
   Objectif : multi-provider sans doublon, appareils gérables, enfants protégés, guest convertible.
   Faire : pages callback (loader + erreur + retry), `/settings/connexions` (liste providers + `[Lier Google/Apple]` + `[Retirer]` avec garde dernier-moyen + fusion proposée si conflit), `/settings/appareils` (liste + révoquer), `/family` (parent crée profil enfant pseudo+année, consentement horodaté, QR/code 10min pour appareil partagé, `rankingPublic` toggle, progression par enfant, export/suppression par enfant), upgrade guest (`[Sauvegarder]` → choix provider → merge conservant xp/sessions, bandeau disparaît).
   Endpoints requis — Création : liaison provider ; Lecture : identités + appareils + enfants ; Modification : toggle rankingPublic, pseudo/avatar ; Suppression : unlink provider (sauf dernier), révocation device, suppression compte/enfant ; Création : enfant + consentement ; Création : upgrade invité.
@@ -58,21 +59,21 @@
 
 ## FE-EPIC-3 — Sélection mode/exo/niveau + aide
 
-- [ ] **FE-3.1 Sélecteur mode obligatoire + reprise**
+- [x] **FE-3.1 Sélecteur mode obligatoire + reprise**
   Objectif : jamais de partie sans mode explicite.
   Faire : écran `Que veux-tu faire ?` 2 cartes pointeur (🛠️ libre/infini vs 🏆 L1→L15/chrono/classé) + `Dernier : 🛠️ ADD Niv 7 [Reprendre]` (depuis sessions actives), présélection dernier mode, badge mode persistant en jeu.
   Endpoints requis — Lecture : sessions actives (reprise) ; Lecture : exercices (noms).
   Acceptation : Given entrée `/play` sans mode Then sélecteur bloquant ; Given reprise Then 1 tap reprend ; Given changement mode en cours Then confirm abandon + nouvelle session.
   DoD : E2E sélecteur + reprise.
 
-- [ ] **FE-3.2 Accueil 6 pilotes + état sauvegarde**
+- [x] **FE-3.2 Accueil 6 pilotes + état sauvegarde**
   Objectif : choisir vite, voir où on en est.
   Faire : grille 5 familles (6 pilotes visibles, 20 `Bientôt` grisés v1.1), cartes 280×200 (couleur famille, best arcade, training Q, streak), filtre/recherche pointeur, CTA `[Classements] [Mon Profil]`, pastille offline/invité.
   Endpoints requis — Lecture : exercices (6 actifs + progress) ; Lecture : progress/stats (best, training) ; Lecture : sessions actives.
   Acceptation : Given 20 inactifs Then grisés + `Bientôt` (pas d'erreur) ; Given offline Then grille cache + pastille ; Given enfant rankingPublic OFF Then pas de rang public affiché.
   DoD : E2E grille + cache + responsive 360px.
 
-- [ ] **FE-3.3 Sélecteur niveau training + aide + TTS consigne**
+- [x] **FE-3.3 Sélecteur niveau training + aide + TTS consigne**
   Objectif : training libre au bon niveau, sans lire obligatoirement.
   Faire : grille 1-15 pointeur (niveau courant surligné, précision training par niveau, `Prêt pour l'Arcade` si ≥80% 2 blocs), aide hors chrono (tables, mémo 60min, exemples) + `ReadAloud` consigne.
   Endpoints requis — Lecture : détail exercice (levels, timeLimits, help) ; Lecture : progress par exo (précision training/niveau) ; Lecture : manifeste TTS.
@@ -81,21 +82,21 @@
 
 ## FE-EPIC-4 — Arcade 🏆 (6 pilotes, pointeur, chrono strict)
 
-- [ ] **FE-4.1 Boucle arcade + HUD + QuestionView**
+- [x] **FE-4.1 Boucle arcade + HUD + QuestionView**
   Objectif : 45 Q enchaînées, équitables, rapides.
   Faire : `useArcadeFlow` (L1→15, 3Q/niveau, vies reset/niveau, streak cross-niveaux, verrou 400ms, `inputMode` envoyé, clavier ignoré), HUD `Niveau X/15 ❤❤♡ score` + `TimerRing` strict 10/8/6/5 + `QuestionView` (question 40-64px, 4 cartes, assets SHAPE_2D/TIME/SUITE + aria-label, `ReadAloud` 1 réécoute chrono-continu).
   Endpoints requis — Création : session arcade ; Lecture : questions par niveau (sans réponses) ; Création : réponse (avec timeMs+inputMode) ; Modification : abandon.
   Acceptation : Given clavier 1-4/Entrée en QUESTION Then sans effet ; Given double-tap <400ms Then 1 seule comptée ; Given `inputMode=keyboard` forcé Then 422 affichée FR ; Given timeout Then incorrect+vies-1+correction.
   DoD : E2E ADD L1-L2 + timeout + anti-macro + perfs INP<150ms.
 
-- [ ] **FE-4.2 Feedbacks + fin/échec niveau + abandon**
+- [x] **FE-4.2 Feedbacks + fin/échec niveau + abandon**
   Objectif : comprendre vite, ne jamais frustrer.
   Faire : correct (vert+bounce+`+pts`+pop+confetti discret+⚡ si <50%), incorrect/timeout (rouge+shake+bonne entourée+`Presque ! La réponse est…`+`[Voir l'aide]`+`[Continuer]` pointeur auto 2.5s), fin niveau (fanfare+bonus+`[Niveau suivant ▶]`), échec (vies 0 → `[Réessayer]` nouveau seed même difficulté / `[Quitter]`), abandon (confirm + `maxLevel` sauvé, non classé).
   Endpoints requis — Création : réponse ; Lecture : questions rejouées (nouveau seed) ; Modification : abandon.
   Acceptation : Given 0 vie Then retry même difficulté Q différentes ; Given abandon Then reprise proposée + pas de ranking ; Given reduced-motion Then opacity seule.
   DoD : E2E échec/retry/abandon + snapshots.
 
-- [ ] **FE-4.3 Fin exercice arcade + rang + récompenses**
+- [x] **FE-4.3 Fin exercice arcade + rang + récompenses**
   Objectif : célébrer + donner envie de rejouer/progresser.
   Faire : écran `🏆 TERMINÉ` (score, temps, précision, `Rang #247 +12`, récompenses badges/XP/avatar) + `[Rejouer][Classement][Accueil]`, toast badges, fanfare `tada` (coupable si Off).
   Endpoints requis — Création : complétion arcade (score recalculé serveur) ; Lecture : rang/moi + badges gagnés ; Lecture : progress mis à jour.
@@ -104,14 +105,14 @@
 
 ## FE-EPIC-5 — Training 🛠️ infini + passage arcade
 
-- [ ] **FE-5.1 Boucle training + HUD ♾️ + pause + changements**
+- [x] **FE-5.1 Boucle training + HUD ♾️ + pause + changements**
   Objectif : pratiquer sans pression, changer à tout moment entre blocs.
   Faire : `useTrainingFlow` (niveau choisi, `blockIndex++`, seed nouveau/bloc, compteurs cumulés, pas de vies, timer gris-bleu indicatif + `Prends ton temps`, pause manuelle, `ReadAloud` illimité, changements niveau/exo entre blocs + menu ⋯ en QUESTION avec confirm sans pénalité).
   Endpoints requis — Création : session training (avec niveau) ; Lecture : questions par niveau+bloc ; Création : réponse training (sans contrainte temps) ; Modification : changement niveau (entre blocs).
   Acceptation : Given changement en QUESTION Then refusé `BLOCK_IN_PROGRESS` + guidage ; Given pause Then timer figé + reprise ; Given blocs 0→1 même niveau Then Q différentes même difficulté.
   DoD : E2E 3 blocs + changement + pause.
 
-- [ ] **FE-5.2 Fins training + passage arcade pré-rempli**
+- [x] **FE-5.2 Fins training + passage arcade pré-rempli**
   Objectif : finir proprement ou basculer motivé.
   Faire : fin bloc (récap calme + 5 CTA `[Continuer ♾️][Niveau][Exo][🏆 Arcade][Arrêter]`), fin session (18Q/83%/temps/score 🛠️/XP réduit/badges training/conseil `Revoir l'aide` + `[🔁 Continuer][🏆 Passer en arcade][Niveau][Exo][Accueil]`), passage arcade = nouvelle session arcade L1 + rappel `Training Niv 7 : 83%` (+ badge `Prêt` si ≥80% 2 blocs).
   Endpoints requis — Création : arrêt training (stats+XP) ; Création : session arcade (depuis training) ; Lecture : badges ; Modification : sync.
@@ -120,14 +121,14 @@
 
 ## FE-EPIC-6 — Ranking + profil + sauvegarde visibles
 
-- [ ] **FE-6.1 Ranking arcade temps réel + signalement**
+- [x] **FE-6.1 Ranking arcade temps réel + signalement**
   Objectif : compétition saine, live <2s, sans harcèlement.
   Faire : `/ranking/:code` (Top100 + `Moi ±3`, périodes Semaine/Mois/Tout temps, pastille `● direct`, highlight slide, toast `Tu passes #246 !`, fallback polling 15s si WS KO, `[Signaler ce pseudo]` 1 tap + confirm).
   Endpoints requis — Lecture : ranking top + curseur ; Lecture : mon rang + autour ; Lecture : historique périodes ; Création : signalement ; Lecture temps réel : subscribe/update/you-moved/celebrated.
   Acceptation : Given sans session Then `me:null` + CTA jouer ; Given enfant rankingPublic OFF Then exclu Top + visible perso/parent ; Given WS KO Then polling sans régression ; Given Top10 Then `celebrated` anti-spam.
   DoD : E2E ranking + live + périodes + signalement + perfs.
 
-- [ ] **FE-6.2 Profil 2 volets + badges + appareils + export/suppression + famille**
+- [x] **FE-6.2 Profil 2 volets + badges + appareils + export/suppression + famille**
   Objectif : tout l'historique + contrôle données au même endroit.
   Faire : `/profile` (XP/niveau, 2 volets arcade/training par exo, graphiques score/précision, 39 badges + dates, training levels pratiqués), `/settings` (thème, son, contraste/dyslexie/reduced-motion, connexions providers + lier/retirer, appareils + révoquer, `rankingPublic`, `[Exporter JSON]` + `[Supprimer]` avec vérification, famille parent/enfants + progression par enfant).
   Endpoints requis — Lecture : profil, progress, stats, badges, identités, appareils, enfants ; Modification : profil/préférences, rankingPublic, consentement ; Création : export ; Suppression : unlink, device, compte/enfant ; Modification : sync.
@@ -142,3 +143,4 @@
   Endpoints requis — Lecture : sessions actives, manifests, flags ; Modification : sync ; Création : réponses en file.
   Acceptation : Given offline complet Then training 100% + arcade avec resync avant dimanche pour ranking ; Given flag provider OFF Then bouton masqué + message ; Given Lighthouse Then budgets respectés.
   DoD : checklist 05 go/no-go cochée + runbook + monitoring 48h.
+  État 2026-12-16 : offline training + file + resync + manifest + flags providers + landing/help/meta + 4 specs Playwright livrés ; restent service worker, Lighthouse CI, k6, 10 scénarios E2E complets.

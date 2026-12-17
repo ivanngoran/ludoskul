@@ -25,8 +25,10 @@ Base `/api`. JSON partout. Erreurs format `{error:{code,message,details?}}`.
 
 ```
 POST /api/auth/register
-Body {"email":"eleve@ex.fr","pseudo":"MathLeo","password":"…(≥8, 1 chiffre)"}
-→ 201 {"user":{"id":"…","pseudo":"MathLeo","level":1,"xp":0},"accessToken":"eyJ…(15min)","refreshExpiresAt":"…"}
+Body {"email":"eleve@ex.fr","pseudo":"MathLeo","password":"…(8-128, chiffre + lettre/symbole, ≥4 caractères distincts)","ageConfirmed":true,"termsVersion":"v1"}
+→ 202 {"sent":true,"expiresIn":900,"resendIn":60} — réponse identique si l'email existe déjà (anti-énumération) ; AUCUN compte créé.
+Puis POST /api/auth/email/verify {"email","code","ageConfirmed","termsVersion"} → 201 (création) ou 200 {…,"alreadyRegistered":true} (compte existant : mot de passe inchangé)
+→ {"user":{"id":"…","pseudo":"MathLeo","level":1,"xp":0},"accessToken":"eyJ…(15min)","refreshExpiresAt":"…"}
 Set-Cookie refreshToken=…; HttpOnly; Secure; SameSite=Lax; 7j
 
 POST /api/auth/login {"emailOrPseudo":"…","password":"…"} → 200 même forme
@@ -34,11 +36,11 @@ POST /api/auth/email/code + /verify, POST /api/auth/phone/code + /verify, GET /a
 POST /api/auth/refresh (cookie) → 200 nouveau accessToken + rotation refresh
 POST /api/auth/logout → 204 (révoque device courant)
 GET /api/auth/me (Bearer) → 200 {"id","email","pseudo","avatarId","country","xp","level","theme","accessibility","guest","rankingPublic","providers"}
-PATCH /api/auth/me {"pseudo?","avatarId?","country?","theme?","accessibility"?} → 200 user
+PATCH /api/auth/me {"pseudo?","avatarId?","country?","theme?","accessibility"?,"rankingPublic"?,"ageConfirmed"?,"termsVersion"?} → 200 user (rankingPublic:true exige l'attestation ≥15 ans + CGU courantes ; refusé aux invités et profils enfants)
 DELETE /api/auth/me {"password":"…"} → 204 + purge cascade + libère email/téléphone immédiatement, pseudo réservé 30j
 ```
 
-Codes communs : `EMAIL_TAKEN, PSEUDO_TAKEN, INVALID_CREDENTIALS, WEAK_PASSWORD, TOKEN_EXPIRED` + OTP/OAuth/famille en 08b-§4.
+Codes communs : `EMAIL_TAKEN, PSEUDO_TAKEN, PSEUDO_NOT_ALLOWED, INVALID_CREDENTIALS, WEAK_PASSWORD, TOKEN_EXPIRED, RATE_LIMITED, AGE_CONFIRMATION_REQUIRED, AGE_RESTRICTED, TERMS_OUTDATED` + OTP/OAuth/famille en 08b-§4. Pseudos : modération partagée front/back (`@ludoskul/shared`, `moderatePseudo`) : grossièretés (y compris leet/lettres répétées), email, numéro, URL, prénom + nom.
 
 ## 3. Exercices & questions
 

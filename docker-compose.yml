@@ -1,36 +1,94 @@
+# Pile locale Ludoskul (revue sécurité M6).
+#
+# - Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
+# - Aucun secret réel ici. Les valeurs viennent de l'environnement ou d'un fichier `.env`
+#   à la racine (ignoré par git), par exemple :
+#       JWT_SECRET=$(openssl rand -hex 32)
+#       JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+#       OTP_PEPPER=$(openssl rand -hex 32)
+#       DATA_ENC_KEY=$(openssl rand -hex 32)   # exactement 64 caractères hexadécimaux
+#       REDIS_PASSWORD=$(openssl rand -hex 24)
+#       POSTGRES_PASSWORD=$(openssl rand -hex 24)
+# - L'API tourne avec NODE_ENV=production : elle refuse de démarrer si un secret manque,
+#   est faible ou reprend une valeur d'exemple (assertProdConfig). Les mots de passe
+#   Postgres/Redis par défaut ci-dessous ne valent que pour un poste de développement.
+# - Hors poste local : TLS devant `web` et `api`, TRUST_PROXY réglé sur le reverse proxy,
+#   CORS_ORIGIN/FRONT_URL et VITE_API_URL/CSP_CONNECT_SRC sur les vrais domaines.
+
 services:
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ludoskul
-      POSTGRES_PASSWORD: ludoskul
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ludoskul}
       POSTGRES_DB: ludoskul
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ludoskul -d ludoskul"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-ludoskul-dev-redis}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-ludoskul-dev-redis}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
-    build: ./apps/api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
     environment:
-      DATABASE_URL: postgresql://ludoskul:ludoskul@postgres:5432/ludoskul
-      REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: http://localhost:5173
+      NODE_ENV: production
       PORT: 3001
+      DATABASE_URL: postgresql://ludoskul:${POSTGRES_PASSWORD:-ludoskul}@postgres:5432/ludoskul
+      REDIS_URL: redis://:${REDIS_PASSWORD:-ludoskul-dev-redis}@redis:6379
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      FRONT_URL: ${FRONT_URL:-http://localhost:8080}
+      # Obligatoires en production (≥32 caractères aléatoires, différents) : à fournir.
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      OTP_PEPPER: ${OTP_PEPPER:-}
+      DATA_ENC_KEY: ${DATA_ENC_KEY:-}
+      # Nombre de reverse proxys de confiance (ex. 1) ou liste d'IP/CIDR ; vide = aucun.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      # OAuth : sans identifiants réels, les boutons Google/Apple sont masqués.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   web:
-    build: ./apps/web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+        VITE_WS_URL: ${VITE_WS_URL:-}
+    environment:
+      # Doit couvrir l'origine de l'API (HTTP + WebSocket) utilisée au build.
+      CSP_CONNECT_SRC: ${CSP_CONNECT_SRC:-'self' http://localhost:3001 ws://localhost:3001}
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     depends_on:
       - api
 

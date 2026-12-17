@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomInt } from 'node:crypto';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { config } from '../../config.js';
@@ -17,6 +17,7 @@ export const RESEND_COOLDOWN_MS = 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_CODES_PER_HOUR = 5;
 export const OTP_VERIFY_PER_IP_PER_HOUR = 20;
+export const OTP_VERIFY_PER_TARGET_PER_HOUR = 10;
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
@@ -89,10 +90,46 @@ export function maskPhone(e164: string): string {
     return `${cc} •• •• ${last4.slice(0, 2)} ${last4.slice(2)}`.trim();
 }
 
+/**
+ * Dérivation de sous-clés (revue M4) : HKDF-SHA256 avec un `info` distinct par usage, pour ne jamais
+ * réutiliser la même clé entre signature JWT, chiffrement at-rest et curseur de classement.
+ */
+export function deriveKey(ikm: string, info: string): Buffer {
+    return Buffer.from(hkdfSync('sha256', Buffer.from(ikm, 'utf8'), Buffer.from('ludoskul/v1', 'utf8'), Buffer.from(info, 'utf8'), 32));
+}
+
 function dataEncKey(): Buffer {
     const explicit = process.env.DATA_ENC_KEY ?? '';
     if (/^[0-9a-fA-F]{64}$/.test(explicit)) return Buffer.from(explicit, 'hex');
-    return createHash('sha256').update(`ludoskul-data-enc:${config.jwtSecret}`, 'utf8').digest();
+    // Hors production uniquement (assertProdConfig exige DATA_ENC_KEY) : sous-clé dédiée.
+    return deriveKey(config.jwtSecret || 'ludoskul-dev-only', 'data-enc');
+}
+
+/** Clé du curseur de classement : séparée de la clé JWT et de la clé at-rest. */
+export function cursorKey(): Buffer {
+    const explicit = process.env.DATA_ENC_KEY ?? '';
+    const ikm = /^[0-9a-fA-F]{64}$/.test(explicit) ? explicit : config.jwtSecret || 'ludoskul-dev-only';
+    return deriveKey(ikm, 'ranking-cursor');
+}
+
+/** Chiffre un petit message opaque (AES-256-GCM) avec la clé donnée, encodé en base64url. */
+export function sealOpaque(key: Buffer, plaintext: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), enc]).toString('base64url');
+}
+
+export function openOpaque(key: Buffer, sealed: string): string | null {
+    try {
+        const raw = Buffer.from(sealed, 'base64url');
+        if (raw.length < 29) return null;
+        const decipher = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+        decipher.setAuthTag(raw.subarray(12, 28));
+        return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
+    } catch {
+        return null;
+    }
 }
 
 /** Chiffrement at-rest AES-256-GCM (même pattern que le téléphone, 08b-§3). */

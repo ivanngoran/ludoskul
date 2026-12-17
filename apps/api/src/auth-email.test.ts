@@ -35,7 +35,11 @@ describe.runIf(dbReady)('BE-2.1 Email OTP code + verify + lien magique', () => {
                 await prisma.user.delete({ where: { id: identity.userId } }).catch(() => undefined);
             }
         }
-        await prisma?.otpChallenge.deleteMany({}).catch(() => undefined);
+        // Nettoyage ciblé : un deleteMany({}) global cassait les OTP en vol des autres fichiers de test (exécution parallèle).
+        const { normalizeEmail: norm, targetHash: th } = await import('./modules/auth/crypto.js');
+        await prisma?.otpChallenge
+            .deleteMany({ where: { targetHash: { in: emails.map((e) => th('email', norm(e))) } } })
+            .catch(() => undefined);
         await app?.close();
         await prisma?.$disconnect();
     });
@@ -125,10 +129,13 @@ describe.runIf(dbReady)('BE-2.1 Email OTP code + verify + lien magique', () => {
         emails.push(email);
         const debug = await requestCode(email);
         expect(debug?.magicToken).toBeDefined();
-        const first = await app.inject({ method: 'GET', url: `/api/auth/email/magic?token=${debug?.magicToken}` });
-        expect(first.statusCode).toBe(200);
+        // Revue sécurité : le lien ouvre une page front qui POSTe le jeton (un GET ne consomme plus rien).
+        const viaGet = await app.inject({ method: 'GET', url: `/api/auth/email/magic?token=${debug?.magicToken}` });
+        expect(viaGet.statusCode).toBe(404);
+        const first = await app.inject({ method: 'POST', url: '/api/auth/email/magic', payload: { token: debug?.magicToken } });
+        expect(first.statusCode).toBe(201);
         expect(first.json().accessToken).toBeDefined();
-        const second = await app.inject({ method: 'GET', url: `/api/auth/email/magic?token=${debug?.magicToken}` });
+        const second = await app.inject({ method: 'POST', url: '/api/auth/email/magic', payload: { token: debug?.magicToken } });
         expect(second.statusCode).toBe(422);
     });
 
