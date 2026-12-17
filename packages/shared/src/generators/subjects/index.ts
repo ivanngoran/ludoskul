@@ -8,6 +8,9 @@ import { homoItems } from './francais/homo.js';
 import { vocabItems } from './francais/vocab.js';
 import { animalItems } from './sciences/animal.js';
 import { bodyItems } from './sciences/body.js';
+import { matterItems } from './sciences/matter.js';
+import { plantItems } from './sciences/plant.js';
+import { spaceItems } from './sciences/space.js';
 
 /** Banques de questions par exercice (chargées à la première utilisation). */
 export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item[]>> = {
@@ -19,6 +22,9 @@ export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item
     ALPHA: alphaItems,
     ANIMAL: animalItems,
     BODY: bodyItems,
+    SPACE: spaceItems,
+    MATTER: matterItems,
+    PLANT: plantItems,
 };
 
 /** Générateurs des matières ajoutées (français, sciences, histoire-géo, anglais). */
