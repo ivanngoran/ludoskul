@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { API_BASE } from '../lib/env.js';
 import { useAuth } from '../stores/authStore.js';
 import { useNetStore } from '../stores/netStore.js';
+import { usePrefs } from '../stores/prefsStore.js';
 import { useSync } from '../stores/syncStore.js';
 import { toast } from '../stores/toastStore.js';
 
@@ -9,6 +10,7 @@ import { toast } from '../stores/toastStore.js';
 export function NetWatcher() {
     const reachable = useNetStore((s) => s.apiReachable && s.browserOnline);
     const user = useAuth((s) => s.user);
+    const prefsAt = usePrefs((s) => s.updatedAt);
 
     useEffect(() => {
         const on = () => useNetStore.getState().setBrowserOnline(true);
@@ -42,9 +44,17 @@ export function NetWatcher() {
         };
     }, [reachable]);
 
+    // Retour en ligne / connexion : file hors ligne, compteurs et préférences (comptes invités compris).
     useEffect(() => {
-        if (reachable && user && !user.guest) void useSync.getState().resync();
+        if (reachable && user) void useSync.getState().resync();
     }, [reachable, user]);
+
+    // Préférences modifiées : synchronisées peu après (regroupe les réglages successifs).
+    useEffect(() => {
+        if (!reachable || !user || !prefsAt) return;
+        const id = window.setTimeout(() => void useSync.getState().resync(), 1500);
+        return () => window.clearTimeout(id);
+    }, [prefsAt, reachable, user]);
 
     return null;
 }

@@ -28,17 +28,42 @@ function sanitize(raw: Partial<Record<keyof Prefs, unknown>> | undefined): Prefs
 }
 
 interface PrefsState extends Prefs {
+    /** Date ISO du dernier changement local (null : jamais modifiées) — arbitrage de la synchronisation 08b-§5. */
+    updatedAt: string | null;
     set: (patch: Partial<Prefs>) => void;
+    /** Applique les préférences du serveur (plus récentes) sans les marquer comme modifiées localement. */
+    applyServer: (patch: Partial<Prefs>, updatedAt: string | null) => void;
 }
 
+function persistPrefs(p: Prefs & { updatedAt: string | null }): void {
+    const { theme, fontScale, reducedMotion, soundOn, dyslexiaFont, updatedAt } = p;
+    writeSlice('prefs', { theme, fontScale, reducedMotion, soundOn, dyslexiaFont, updatedAt });
+}
+
+function storedUpdatedAt(raw: { updatedAt?: unknown } | undefined): string | null {
+    return typeof raw?.updatedAt === 'string' && !Number.isNaN(Date.parse(raw.updatedAt)) ? raw.updatedAt : null;
+}
+
+const storedPrefs = readSlice<Partial<Record<keyof Prefs | 'updatedAt', unknown>>>('prefs');
+
 export const usePrefs = create<PrefsState>((set, get) => ({
-    ...sanitize(readSlice('prefs')),
+    ...sanitize(storedPrefs),
+    updatedAt: storedUpdatedAt(storedPrefs),
     set: (patch) => {
-        set(patch);
-        const { theme, fontScale, reducedMotion, soundOn, dyslexiaFont } = get();
-        writeSlice('prefs', { theme, fontScale, reducedMotion, soundOn, dyslexiaFont });
+        set({ ...patch, updatedAt: new Date().toISOString() });
+        persistPrefs(get());
+    },
+    applyServer: (patch, updatedAt) => {
+        set({ ...sanitize({ ...get(), ...patch }), updatedAt });
+        persistPrefs(get());
     },
 }));
+
+/** Thème serveur → thème local (anciens noms `default`/`nuit` du prototype). */
+export function localThemeOf(theme: unknown): ThemeName | null {
+    const t = theme === 'default' ? 'clair' : theme === 'nuit' ? 'sombre' : theme;
+    return isThemeName(t) ? t : null;
+}
 
 /** Préférence effective de réduction des animations (réglage + `prefers-reduced-motion`). */
 export function motionReduced(pref: MotionPref = usePrefs.getState().reducedMotion): boolean {

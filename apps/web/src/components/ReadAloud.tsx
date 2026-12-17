@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { speak, speechAvailable, stopSpeaking, type SpeechLang } from '../lib/speech.js';
+import { useSync } from '../stores/syncStore.js';
 
 export interface ReadAloudProps {
     text: string;
@@ -39,6 +40,8 @@ export function ReadAloud({ text, lang = 'fr-FR', maxPlays = Infinity, inGame = 
                 if (exhausted) return;
                 setPlays((p) => p + 1);
                 setSpeaking(true);
+                // Compteur local de lectures (badge LISTENER), envoyé à la synchronisation.
+                useSync.getState().countTts();
                 onPlay?.();
                 speak(text, lang, () => setSpeaking(false));
             }}
