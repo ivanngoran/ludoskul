@@ -45,7 +45,6 @@ function numberWord(n: number): string {
 const MISSPELLED: Record<number, readonly string[]> = {
     40: ['fourty', 'forthy'],
     12: ['twelf', 'twelfe'],
-    3: ['tree', 'thri'],
     8: ['eigth', 'heigt'],
     13: ['threeteen', 'thirdteen'],
     15: ['fiveteen', 'fivteen'],
@@ -69,7 +68,7 @@ function numberItems(): Item[] {
         out.push({
             band,
             family: 'nombre',
-            prompt: band === 4 ? `Comment s’écrit correctement ${n} en anglais ?` : `Comment dit-on ${n} en anglais ?`,
+            prompt: band === 4 && MISSPELLED[n] ? `Comment s’écrit correctement ${n} en anglais ?` : `Comment dit-on ${n} en anglais ?`,
             answer: word,
             distractors: wrongWords,
             explanation: band === 4 && MISSPELLED[n] ? `On écrit « ${word} ». Attention à l’orthographe !` : `${n} se dit « ${word} ».`,
@@ -270,9 +269,12 @@ const ORDINALS = rows(3, 'ordinal', [
 
 const TIME_4 = rows(4, 'heure', [
     ['Que veut dire « half past seven » ?', '7 h 30', '7 h 15|6 h 30|7 h 45', 'Half past = et demie.', '🕢'],
-    ['Que veut dire « quarter past three » ?', '3 h 15', '3 h 45|2 h 15|3 h 30', 'Quarter past = et quart.', '🕒'],
-    ['Que veut dire « quarter to five » ?', '4 h 45', '5 h 15|5 h 45|4 h 15', 'Quarter to = moins le quart : 5 h moins le quart.', '🕓'],
+    ['Que veut dire « quarter past three » ?', '3 h 15', '3 h 45|2 h 15|3 h 30', 'Quarter past = et quart.'],
+    ['Que veut dire « quarter to five » ?', '4 h 45', '5 h 15|5 h 45|4 h 15', 'Quarter to = moins le quart : 5 h moins le quart.'],
     ['Que veut dire « ten o’clock » ?', '10 h pile', '10 h 30|2 h 10|10 h 10', 'O’clock = heure pile.', '🕙'],
+]);
+
+const TIME_WORDS = rows(2, 'temps', [
     ['Comment dit-on « une semaine » en anglais ?', 'a week', 'a month|a year|a day', 'A day, a week, a month, a year.'],
     ['Comment dit-on « un mois » en anglais ?', 'a month', 'a week|a year|a moon', 'A day, a week, a month, a year.'],
     ['Comment dit-on « aujourd’hui » en anglais ?', 'today', 'tomorrow|yesterday|tonight', 'Yesterday, today, tomorrow : hier, aujourd’hui, demain.'],
@@ -291,4 +293,5 @@ export const enBasicsItems = lazy((): Item[] => [
     ...SEASONS,
     ...ORDINALS,
     ...TIME_4,
+    ...TIME_WORDS,
 ]);
