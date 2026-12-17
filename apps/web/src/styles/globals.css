@@ -2,4 +2,221 @@
 @tailwind components;
 @tailwind utilities;
 
-body { font-family: system-ui, sans-serif; background: #fffdf7; color: #1f2937; }
+/* Valeurs par défaut (thème clair) — remplacées à l'exécution par themeCssVars(). */
+:root {
+    --c-bg: #fff8ec;
+    --c-surface: #ffffff;
+    --c-surface-2: #fff1da;
+    --c-ink: #1f2937;
+    --c-ink-soft: #4b5563;
+    --c-border: #8a7a63;
+    --c-primary: #c2410c;
+    --c-primary-ink: #ffffff;
+    --c-accent: #6d28d9;
+    --c-accent-ink: #ffffff;
+    --c-success: #15803d;
+    --c-success-ink: #ffffff;
+    --c-danger: #b91c1c;
+    --c-danger-ink: #ffffff;
+    --c-warning: #b45309;
+    --c-focus: #1d4ed8;
+    --c-backdrop: none;
+    color-scheme: light;
+}
+
+:root[data-dark='true'] {
+    color-scheme: dark;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    @apply bg-bg text-ink font-display antialiased;
+    background-image: var(--c-backdrop);
+    background-attachment: fixed;
+    min-height: 100dvh;
+    line-height: 1.5;
+}
+
+:root[data-dyslexia='true'] body {
+    font-family: Verdana, Tahoma, 'Trebuchet MS', sans-serif;
+    letter-spacing: 0.04em;
+    word-spacing: 0.12em;
+    line-height: 1.7;
+}
+
+/* Focus visible épais hors jeu (10-§1). */
+:focus-visible {
+    outline: 4px solid var(--c-focus);
+    outline-offset: 3px;
+    border-radius: 12px;
+}
+
+/* En jeu : aucune cible clavier (tabindex=-1), on masque l'anneau résiduel. */
+[data-game-zone] :focus {
+    outline: none;
+}
+
+.skip-link {
+    position: absolute;
+    left: 8px;
+    top: -60px;
+    z-index: 100;
+    @apply rounded-xl bg-primary px-4 py-2 font-bold text-primary-ink;
+}
+.skip-link:focus {
+    top: 8px;
+}
+
+.card {
+    @apply rounded-3xl border-2 border-border bg-surface shadow-card;
+}
+
+.field {
+    @apply min-h-[52px] w-full rounded-2xl border-2 border-border bg-surface px-4 text-lg text-ink placeholder:text-ink-soft;
+}
+
+.label {
+    @apply mb-1 block font-bold;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- Animations (coupées si réduction des mouvements) ---------- */
+@keyframes ls-bounce {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+    30% {
+        transform: translateY(-10px) scale(1.04);
+    }
+    60% {
+        transform: translateY(0) scale(0.98);
+    }
+}
+@keyframes ls-shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20%,
+    60% {
+        transform: translateX(-8px);
+    }
+    40%,
+    80% {
+        transform: translateX(8px);
+    }
+}
+@keyframes ls-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+@keyframes ls-float {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+@keyframes ls-fly {
+    0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.8);
+    }
+    20% {
+        opacity: 1;
+        transform: translateY(0) scale(1.15);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-70px) scale(1);
+    }
+}
+@keyframes ls-wiggle {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+    25% {
+        transform: rotate(-6deg);
+    }
+    75% {
+        transform: rotate(6deg);
+    }
+}
+@keyframes ls-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+
+.anim-bounce {
+    animation: ls-bounce 600ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.anim-shake {
+    animation: ls-shake 400ms ease-in-out;
+}
+.anim-pop-in {
+    animation: ls-pop-in 300ms ease-out both;
+}
+.anim-float {
+    animation: ls-float 3s ease-in-out infinite;
+}
+.anim-fly {
+    animation: ls-fly 1100ms ease-out forwards;
+}
+.anim-wiggle {
+    animation: ls-wiggle 1.2s ease-in-out infinite;
+}
+.skeleton {
+    @apply rounded-2xl bg-surface-2;
+    animation: ls-pulse 1.5s ease-in-out infinite;
+}
+
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 100ms !important;
+    transition-property: opacity !important;
+    scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduced-motion='false']) *,
+    :root:not([data-reduced-motion='false']) *::before,
+    :root:not([data-reduced-motion='false']) *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 100ms !important;
+        transition-property: opacity !important;
+    }
+}
