@@ -1,4 +1,7 @@
 import type { ExerciseHelp, GeneratorFn, SubjectExtraCode } from '../../types/index.js';
+import { enBasicsItems } from './anglais/basics.js';
+import { enPhraseItems } from './anglais/phrase.js';
+import { enWordsItems } from './anglais/words.js';
 import { bankGenerator, type Item } from './bank.js';
 import { accordItems } from './francais/accord.js';
 import { alphaItems } from './francais/alpha.js';
@@ -33,6 +36,9 @@ export const SUBJECT_BANKS: Partial<Record<SubjectExtraCode, () => readonly Item
     WORLD: worldItems,
     HIST: histItems,
     CIVIC: civicItems,
+    EN_WORDS: enWordsItems,
+    EN_BASICS: enBasicsItems,
+    EN_PHRASE: enPhraseItems,
 };
 
 /** Générateurs des matières ajoutées (français, sciences, histoire-géo, anglais). */
