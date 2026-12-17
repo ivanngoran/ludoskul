@@ -42,23 +42,25 @@ Règles :
 
 ```
 # OAuth Google/Apple/Microsoft (même patron)
-GET /api/auth/oauth/:provider/url?redirect=/ → 200 {"url":"https://accounts.google…&state=…"}
-GET /api/auth/oauth/:provider/callback?code=…&state=… → crée/lie User+Identity, 302 vers app + Set-Cookie refresh + accessToken (même forme que 08-§2)
-POST /api/auth/oauth/:provider/link (Bearer, {idToken|code}) → lie au compte courant. 409 ALREADY_LINKED / EMAIL_CONFLICT (propose fusion si email vérifié identique)
+GET /api/auth/oauth/:provider/url?redirect=/ → 200 {"url":"https://accounts.google…&state=…&nonce=…&code_challenge=…"} + Set-Cookie oauthState (signé, HttpOnly, 10 min) liant state ↔ navigateur. 503 OAUTH_PROVIDER_NOT_CONFIGURED sans identifiants réels (Apple : non implémenté tant que la clé n'est pas fournie).
+GET /api/auth/oauth/:provider/callback?code=…&state=… → state vérifié (cookie + one-shot), échange du code avec PKCE, id_token vérifié (JWKS, iss, aud, nonce, exp, email_verified). 400 OAUTH_STATE_INVALID sinon.
+POST /api/auth/oauth/:provider/link (Bearer, {code, state}) → idem state/cookie, lie au compte courant. 409 ALREADY_LINKED / EMAIL_CONFLICT (propose fusion si email vérifié identique)
+Preuves OAuth (guest/upgrade, merge/confirm, DELETE me) : {"provider","code","state"} avec le même cookie oauthState.
 
 # Email code (défaut) / lien magique
-POST /api/auth/email/code {"email":"…","purpose":"register|login"} → 200 {"sent":true,"expiresIn":900,"resendIn":60} (toujours 200 même si inconnu : anti-énumération)
-POST /api/auth/email/verify {"email":"…","code":"123456","pseudo?":"…(si register)"} → 201/200 User+Identity+tokens (5 essais puis invalidé)
-GET /api/auth/email/magic?token=… → idem (lien 15 min, one-shot)
+POST /api/auth/email/code {"email":"…","purpose":"register|login"} → 200 {"sent":true,"expiresIn":900,"resendIn":60} (toujours 200 même si inconnu : anti-énumération). Un nouveau code invalide le précédent.
+POST /api/auth/email/verify {"email":"…","code":"123456","pseudo?":"…(si register)","ageConfirmed?":true,"termsVersion?":"v1"} → 201/200 User+Identity+tokens (5 essais au total, décompte atomique, puis invalidé ; 10 vérifs/h/cible)
+POST /api/auth/email/magic {"token":"…"} → idem (lien 15 min, one-shot). Le lien ouvre le front, qui poste le jeton : jamais en query string (logs, Referer).
 
 # Email password (parents/enseignants, optionnel enfant)
-POST /api/auth/register {"email","pseudo","password"} → cf 08-§2
+POST /api/auth/register {"email","pseudo","password","ageConfirmed","termsVersion"} → 202 code envoyé, compte créé seulement à la vérification (cf 08-§2)
+POST /api/auth/login → verrouillage 5 échecs/15 min (IP+compte), 10/IP, 20/compte, délai progressif ; 429 RATE_LIMITED
 POST /api/auth/login {"emailOrPseudo","password"} → cf 08-§2
 
 # Téléphone / WhatsApp OTP
 POST /api/auth/phone/code {"phone":"+33612345678","channel":"auto|whatsapp|sms"} → 200 {"sent":true,"channel":"whatsapp","expiresIn":300,"resendIn":60}
 POST /api/auth/phone/verify {"phone":"…","code":"…","pseudo?":"…"} → User+Identity+tokens
-POST /api/auth/phone/code (resend) respect cooldown 60s, max 5/h/numéro, 20/h/IP
+POST /api/auth/phone/code (resend) respect cooldown 60s, max 5/h/numéro, 5/h/IP, plafond horaire par indicatif pays (anti-fraude SMS)
 
 # Commun
 POST /api/auth/refresh (cookie) → rotation (08-§2)
@@ -67,16 +69,16 @@ GET /api/auth/me → += {"guest":false,"rankingPublic":true,"providers":["google
 GET /api/auth/identities → liste providers liés
 DELETE /api/auth/identities/:provider → 204 (refusé si dernier moyen : LAST_AUTH_METHOD)
 GET /api/auth/devices → liste devices. DELETE /api/auth/devices/:id → révoque
-POST /api/auth/guest {"pseudo":"…"} → 201 User guest local+serveur léger (ou 100% local si offline, upgrade plus tard)
+POST /api/auth/guest {"pseudo":"…"} → 201 User guest local+serveur léger (ou 100% local si offline, upgrade plus tard). rankingPublic=false ; 30/h/IP (réglable).
 POST /api/auth/guest/upgrade (Bearer guest + {provider…}) → conserve xp/progress/sessions (merge userId, pas de perte)
 POST /api/auth/merge/confirm {targetEmail, proof:(OTP|OAuth code frais <10min)} → fusion transactionnelle si email/phone vérifié identique des 2 côtés (garde User le plus ancien, réassigne tout, supprime source, audit). Sinon 409 + suggestedAction. Idempotent. (patch P1, voir BE-2.10)
-POST /api/family/children (Bearer parent, {pseudo, birthYear}) → crée enfant + consentement. GET /api/family/children → progression enfants
+POST /api/family/children (Bearer parent vérifié, {pseudo, birthYear, consent:true}) → crée enfant + consentement horodaté. 10 enfants max (409 CHILDREN_LIMIT) ; un profil enfant ne peut pas en créer (403 PARENTAL_CONSENT_REQUIRED). GET /api/family/children → progression enfants
 PATCH /api/family/children/:id {rankingPublic} (parent seul, explicite)
 DELETE /api/family/children/:id (Bearer parent, vérification + confirm) → cascade enfant + réserve pseudo 30j + ranking retiré ≤60s. Export proposé avant (BE-6.4). (patch P1, voir BE-2.10)
-GET /api/family/join?token=… → consommation code/QR famille (token court 10min, one-shot) pour connexion enfant sur appareil partagé. Expiré → 422 + nouveau code à générer côté parent.
+POST /api/family/join {"token":"…"} → consommation code/QR famille (token court 10min, one-shot) pour connexion enfant sur appareil partagé. Expiré → 422 + nouveau code à générer côté parent.
 ```
 
-Erreurs : `INVALID_OTP, OTP_EXPIRED, OTP_TOO_MANY_ATTEMPTS, RESEND_TOO_SOON, PHONE_INVALID, EMAIL_INVALID, PROVIDER_ERROR, EMAIL_CONFLICT, ALREADY_LINKED, LAST_AUTH_METHOD, PARENTAL_CONSENT_REQUIRED, GUEST_UPGRADE_REQUIRED`.
+Erreurs : `INVALID_OTP, OTP_EXPIRED, OTP_TOO_MANY_ATTEMPTS, RESEND_TOO_SOON, PHONE_INVALID, EMAIL_INVALID, PROVIDER_ERROR, EMAIL_CONFLICT, ALREADY_LINKED, LAST_AUTH_METHOD, PARENTAL_CONSENT_REQUIRED, GUEST_UPGRADE_REQUIRED, CHILDREN_LIMIT, OAUTH_STATE_INVALID, OAUTH_PROVIDER_NOT_CONFIGURED, RATE_LIMITED`. Temps réel classement : `TOO_MANY_CONNECTIONS` (5 sockets/utilisateur), `TOO_MANY_SUBSCRIPTIONS` (3 salles/socket), `RATE_LIMITED` (1 abonnement/s).
 
 Rate limits OTP (en plus de 08-§7) : `5 codes/h/numéro+email`, `5 vérifs/challenge`, `20/h/IP`, backoff resend 60s. Réponses génériques (`Code envoyé si le compte existe`).
 
