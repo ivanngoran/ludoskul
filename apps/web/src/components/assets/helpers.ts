@@ -24,7 +24,41 @@ export const SHAPE_2D_IDS = [
     'decagone',
 ] as const;
 
-export const SHAPE_3D_IDS = ['cube', 'pave', 'sphere', 'cylindre', 'cone', 'pyramide', 'prisme'] as const;
+/** Doit rester égal à `SHAPE_3D_IDS` de `@ludoskul/shared/generators` (vérifié par test, sans alourdir le bundle). */
+export const SHAPE_3D_IDS = ['sphere', 'cube', 'cylindre', 'cone', 'pave', 'pyramide', 'prisme', 'pyramide_tri', 'prisme_hex'] as const;
+
+/** Figures propres à la symétrie (en plus des formes 2D et des lettres majuscules). */
+export const SYMMETRY_EXTRA_IDS = ['triangle_isocele', 'triangle_equilateral', 'triangle_quelconque', 'coeur', 'fleche', 'maison', 'croix', 'etoile'] as const;
+
+const SYMMETRY_NAMES: Record<string, string> = {
+    cercle: 'un cercle',
+    carre: 'un carré',
+    triangle: 'un triangle',
+    rectangle: 'un rectangle',
+    losange: 'un losange',
+    trapeze: 'un trapèze',
+    parallelogramme: 'un parallélogramme',
+    pentagone: 'un pentagone régulier',
+    hexagone: 'un hexagone régulier',
+    octogone: 'un octogone régulier',
+    ellipse: 'une ellipse',
+    decagone: 'un décagone régulier',
+    triangle_isocele: 'un triangle isocèle',
+    triangle_equilateral: 'un triangle équilatéral',
+    triangle_quelconque: 'un triangle quelconque',
+    coeur: 'un cœur',
+    fleche: 'une flèche',
+    maison: 'une maison',
+    croix: 'une croix',
+    etoile: 'une étoile à 5 branches',
+};
+
+/** Libellé FR d'une figure de symétrie : la figure est nommée dans l'énoncé, la réponse (nombre d'axes) jamais. */
+export function symmetryFigureLabel(figure: string): string {
+    if (/^[A-Z0-9]$/.test(figure)) return `Lettre ${figure}`;
+    const name = SYMMETRY_NAMES[figure];
+    return name ? `Figure : ${name}` : 'Figure à examiner';
+}
 
 const SIDES: Record<string, number> = {
     cercle: 0,

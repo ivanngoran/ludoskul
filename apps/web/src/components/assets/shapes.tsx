@@ -1,4 +1,4 @@
-import { PALETTE, SHAPE_2D_IDS, SHAPE_3D_IDS, STROKE, shape2dLabel } from './helpers.js';
+import { PALETTE, SHAPE_2D_IDS, SHAPE_3D_IDS, STROKE, SYMMETRY_EXTRA_IDS, shape2dLabel } from './helpers.js';
 import { SvgFrame } from './Svg.js';
 
 function regular(n: number, r = 48, cx = 60, cy = 60): string {
@@ -11,8 +11,18 @@ function regular(n: number, r = 48, cx = 60, cy = 60): string {
 }
 
 function fillFor(id: string): string {
-    const i = Math.max(0, SHAPE_2D_IDS.indexOf(id as (typeof SHAPE_2D_IDS)[number]));
+    const all: readonly string[] = [...SHAPE_2D_IDS, ...SYMMETRY_EXTRA_IDS];
+    const i = Math.max(0, all.indexOf(id));
     return PALETTE[i % PALETTE.length] ?? '#fde68a';
+}
+
+/** Étoile régulière à n branches (symétrique : n axes), pointe en haut. */
+function star(n: number, outer = 54, inner = 22, cx = 60, cy = 63): string {
+    return Array.from({ length: 2 * n }, (_, i) => {
+        const r = i % 2 === 0 ? outer : inner;
+        const a = -Math.PI / 2 + (i * Math.PI) / n;
+        return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
 }
 
 /** Tracé d'une forme plane dans un repère 0-120 (sans cadre). Repli lisible pour un id inconnu. */
@@ -44,9 +54,35 @@ export function Shape2DPath({ id, fill }: { id: string; fill?: string }) {
             return <polygon points={regular(8)} {...common} />;
         case 'decagone':
             return <polygon points={regular(10)} {...common} />;
-        default:
+        // Figures de symétrie (SYM) : tracées symétriques par rapport à x = 60 quand la figure l'est.
+        case 'triangle_isocele':
+            return <polygon points="60,8 94,108 26,108" {...common} />;
+        case 'triangle_equilateral':
+            // Côté 100 : hauteur 86,6, centre de gravité en (60 ; 66).
+            return <polygon points="60,8.3 110,94.9 10,94.9" {...common} />;
+        case 'triangle_quelconque':
+            // 3 côtés différents (≈ 100, 110 et 91), aucun angle droit : aucun axe.
+            return <polygon points="10,104 110,96 34,16" {...common} />;
+        case 'coeur':
+            return <path d="M60 106 C20 78 6 52 18 32 C30 12 54 16 60 36 C66 16 90 12 102 32 C114 52 100 78 60 106 Z" {...common} />;
+        case 'fleche':
+            return <polygon points="60,8 106,54 76,54 76,112 44,112 44,54 14,54" {...common} />;
+        case 'maison':
             return (
                 <g>
+                    <polygon points="60,10 108,52 94,52 94,110 26,110 26,52 12,52" {...common} />
+                    <rect x="50" y="80" width="20" height="30" fill="#ffffff" stroke={STROKE} strokeWidth="4" />
+                    <rect x="34" y="62" width="14" height="14" fill="#ffffff" stroke={STROKE} strokeWidth="3" />
+                    <rect x="72" y="62" width="14" height="14" fill="#ffffff" stroke={STROKE} strokeWidth="3" />
+                </g>
+            );
+        case 'croix':
+            return <polygon points="44,10 76,10 76,44 110,44 110,76 76,76 76,110 44,110 44,76 10,76 10,44 44,44" {...common} />;
+        case 'etoile':
+            return <polygon points={star(5)} {...common} />;
+        default:
+            return (
+                <g data-fallback="true">
                     <path d="M60 10 C96 14 112 40 104 70 C96 100 64 114 36 102 C10 90 8 56 22 34 C30 20 44 10 60 10Z" {...common} fill="#e5e7eb" strokeDasharray="10 6" />
                     <text x="60" y="74" textAnchor="middle" fontSize="40" fontWeight="900" fill={STROKE}>
                         ?
@@ -69,6 +105,7 @@ export function Shape2D({ id, rotation = 0, decorative = false, maxHeight }: { i
 const TOP = '#bfdbfe';
 const LEFT = '#60a5fa';
 const RIGHT = '#2563eb';
+const MID = '#3b82f6';
 const S = { stroke: STROKE, strokeWidth: 4, strokeLinejoin: 'round' as const };
 const HIDDEN = { stroke: STROKE, strokeWidth: 2.5, strokeDasharray: '6 5', fill: 'none' };
 
@@ -131,9 +168,29 @@ export function Shape3DPath({ id }: { id: string }) {
                     <path d="M16 100 L60 78 L104 78 M60 78 L82 36" {...HIDDEN} />
                 </g>
             );
-        default:
+        case 'pyramide_tri':
+            // Pyramide à base triangulaire : 2 faces visibles, arête arrière de la base cachée.
             return (
                 <g>
+                    <polygon points="58,10 14,86 64,106" fill={LEFT} {...S} />
+                    <polygon points="58,10 64,106 106,80" fill={RIGHT} {...S} />
+                    <path d="M14 86 L106 80" {...HIDDEN} />
+                </g>
+            );
+        case 'prisme_hex':
+            // Prisme droit à base hexagonale : dessus hexagonal, 3 faces latérales visibles.
+            return (
+                <g>
+                    <polygon points="20,28 40,40 40,106 20,94" fill={LEFT} {...S} />
+                    <polygon points="40,40 80,40 80,106 40,106" fill={MID} {...S} />
+                    <polygon points="80,40 100,28 100,94 80,106" fill={RIGHT} {...S} />
+                    <path d="M20 94 L40 82 L80 82 L100 94 M40 16 L40 82 M80 16 L80 82" {...HIDDEN} />
+                    <polygon points="20,28 40,16 80,16 100,28 80,40 40,40" fill={TOP} {...S} />
+                </g>
+            );
+        default:
+            return (
+                <g data-fallback="true">
                     <polygon points="60,14 100,36 60,58 20,36" fill="#e5e7eb" {...S} strokeDasharray="8 5" />
                     <polygon points="20,36 60,58 60,104 20,82" fill="#d1d5db" {...S} strokeDasharray="8 5" />
                     <polygon points="60,58 100,36 100,82 60,104" fill="#9ca3af" {...S} strokeDasharray="8 5" />

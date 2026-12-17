@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { STROKE, clockLabel, coinLabel, colLetter, frNumber, niceStep, shape2dLabel } from './helpers.js';
+import { STROKE, clockLabel, coinLabel, colLetter, frNumber, niceStep, symmetryFigureLabel } from './helpers.js';
 import { Shape2DPath } from './shapes.js';
 import { SvgFrame } from './Svg.js';
 
@@ -126,33 +126,39 @@ export function GridBoard({
     marks: Array<{ col: number; row: number; label: string }>;
     filled?: Array<{ col: number; row: number }>;
 }) {
-    const c = Math.max(1, Math.min(12, cols));
-    const r = Math.max(1, Math.min(12, rows));
+    // Repère (x ; y) du générateur : colonnes 1..cols (1 = A, à gauche), lignes 1..rows (1 = EN BAS).
+    const c = Math.max(1, Math.min(16, cols));
+    const r = Math.max(1, Math.min(16, rows));
     const s = 40;
     const w = (c + 1) * s;
     const h = (r + 1) * s;
+    /** Coin haut-gauche de la case (col, row), indices 1-based. */
+    const x = (col: number) => s + (col - 1) * s;
+    const y = (row: number) => (r - row) * s;
+    const inside = (p: { col: number; row: number }) => p.col >= 1 && p.col <= c && p.row >= 1 && p.row <= r;
     const isFilled = (col: number, row: number) => filled.some((f) => f.col === col && f.row === row);
-    const markText = marks.map((mk) => `${mk.label} en ${colLetter(mk.col)}${mk.row + 1}`).join(', ');
-    const label = `Quadrillage de ${c} colonnes (A à ${colLetter(c - 1)}) et ${r} lignes (1 à ${r})${filled.length ? `, ${filled.length} cases coloriées` : ''}${markText ? ` ; ${markText}` : ''}`;
+    const shown = marks.filter(inside);
+    const markText = shown.map((mk) => `${mk.label} en ${colLetter(mk.col - 1)}${mk.row}`).join(', ');
+    const label = `Quadrillage de ${c} colonnes (A à ${colLetter(c - 1)}, de gauche à droite) et ${r} lignes (1 à ${r}, de bas en haut)${filled.length ? `, ${filled.length} case${filled.length > 1 ? 's' : ''} coloriée${filled.length > 1 ? 's' : ''}` : ''}${markText ? ` ; ${markText}` : ''}`;
     return (
-        <SvgFrame viewBox={`0 0 ${w} ${h}`} label={label} maxHeight={230}>
+        <SvgFrame viewBox={`0 0 ${w} ${h}`} label={label} maxHeight={c > 10 || r > 10 ? 300 : 230}>
+            {Array.from({ length: r }, (_, j) =>
+                Array.from({ length: c }, (_, i) => (
+                    <rect key={`${i}-${j}`} x={x(i + 1)} y={y(j + 1)} width={s} height={s} fill={isFilled(i + 1, j + 1) ? '#86efac' : '#ffffff'} stroke="#64748b" strokeWidth="2" />
+                )),
+            )}
             {Array.from({ length: c }, (_, i) => (
-                <text key={`c${i}`} x={s + i * s + s / 2} y={s - 12} textAnchor="middle" fontSize="18" fontWeight="800" fill={STROKE}>
+                <text key={`c${i}`} x={x(i + 1) + s / 2} y={r * s + s - 12} textAnchor="middle" fontSize="18" fontWeight="800" fill={STROKE}>
                     {colLetter(i)}
                 </text>
             ))}
             {Array.from({ length: r }, (_, j) => (
-                <text key={`r${j}`} x={s / 2} y={s + j * s + s / 2 + 6} textAnchor="middle" fontSize="18" fontWeight="800" fill={STROKE}>
+                <text key={`r${j}`} x={s / 2} y={y(j + 1) + s / 2 + 6} textAnchor="middle" fontSize="18" fontWeight="800" fill={STROKE}>
                     {j + 1}
                 </text>
             ))}
-            {Array.from({ length: r }, (_, j) =>
-                Array.from({ length: c }, (_, i) => (
-                    <rect key={`${i}-${j}`} x={s + i * s} y={s + j * s} width={s} height={s} fill={isFilled(i, j) ? '#86efac' : '#ffffff'} stroke="#64748b" strokeWidth="2" />
-                )),
-            )}
-            {marks.map((mk, k) => (
-                <text key={`m${k}`} x={s + mk.col * s + s / 2} y={s + mk.row * s + s / 2 + 9} textAnchor="middle" fontSize={mk.label.length > 2 ? 14 : 24} fontWeight="900" fill={STROKE}>
+            {shown.map((mk, k) => (
+                <text key={`m${k}`} x={x(mk.col) + s / 2} y={y(mk.row) + s / 2 + 9} textAnchor="middle" fontSize={mk.label.length > 2 ? 14 : 24} fontWeight="900" fill={STROKE}>
                     {mk.label}
                 </text>
             ))}
@@ -347,7 +353,7 @@ export function CoinsView({ values }: { values: number[] }) {
 export function SymmetryView({ figure, showAxis }: { figure: string; showAxis?: 'vertical' | 'horizontal' | null }) {
     const isLetter = /^[A-Z0-9]$/.test(figure);
     const axisText = showAxis === 'vertical' ? ', avec un axe vertical en pointillés' : showAxis === 'horizontal' ? ', avec un axe horizontal en pointillés' : '';
-    const label = `${isLetter ? `Lettre ${figure}` : shape2dLabel(figure)}${axisText}`;
+    const label = `${symmetryFigureLabel(figure)}${axisText}`;
     return (
         <SvgFrame viewBox="0 0 120 120" label={label} maxHeight={190}>
             {isLetter ? (
