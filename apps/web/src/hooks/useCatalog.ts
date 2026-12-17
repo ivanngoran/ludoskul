@@ -9,19 +9,25 @@ export interface CatalogItem extends ExerciseMeta {
     bestScoreArcade: number;
     maxLevelArcade: number;
     trainingQuestions: number;
-    /** Jouable maintenant (serveur : `isActive` ; hors ligne : générateur local disponible). */
+    /** Jouable maintenant (serveur : `available` ET `isActive` ; hors ligne : générateur local disponible). */
     playable: boolean;
 }
 
-/** Fusionne la liste serveur (meilleurs scores) et le catalogue local (descriptions, matière). */
+/**
+ * Fusionne la liste serveur (meilleurs scores, disponibilité) et le catalogue local (descriptions, matière).
+ * Tout le catalogue est ouvert (décision 2026-12-16) : aucun filtre « pilote 6 ».
+ */
 export function mergeCatalog(server: ExerciseListItem[] | undefined, online: boolean): CatalogItem[] {
     const byCode = new Map((server ?? []).map((e) => [e.code, e]));
+    const fromServer = online && server !== undefined;
     return EXERCISES.map((meta) => {
         const s = byCode.get(meta.code);
-        const playable = online && s ? (s.isActive ?? hasLocalGenerator(meta.code)) : hasLocalGenerator(meta.code);
+        // En ligne, un exercice absent de la liste serveur n'est pas jouable (création de session → 503).
+        const playable = fromServer ? Boolean(s?.available && s.isActive) : hasLocalGenerator(meta.code);
         return {
             ...meta,
             name: s?.name ?? meta.name,
+            description: s?.description || meta.description,
             color: s?.color ?? meta.color,
             order: s?.order ?? meta.order,
             bestScoreArcade: s?.bestScoreArcade ?? 0,
