@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { pseudoTail } from './test/helpers.js';
 
 describe('BE-1.2 Fastify app + santé + config (10-§2)', () => {
     it('GET /health 200 <50ms', async () => {
@@ -66,8 +67,17 @@ describe('BE-1.2 Fastify app + santé + config (10-§2)', () => {
     });
 
     it('GET /api/config/flags public (BE-7.4 patch P3) — catalogue complet actif', async () => {
+        const previousMock = process.env.OAUTH_MOCK;
+        process.env.OAUTH_MOCK = '1';
         const app = await buildApp();
         const res = await app.inject({ method: 'GET', url: '/api/config/flags' });
+        // Revue M2 : sans fournisseur OAuth configuré (ni mock), les boutons sont masqués.
+        process.env.OAUTH_MOCK = '';
+        const bare = await buildApp();
+        const unconfigured = await bare.inject({ method: 'GET', url: '/api/config/flags' });
+        await bare.close();
+        process.env.OAUTH_MOCK = previousMock;
+        expect(unconfigured.json().providers).toMatchObject({ google: false, apple: false, email: true });
         expect(res.statusCode).toBe(200);
         expect(res.json()).toMatchObject({
             pilote6: false,
@@ -137,7 +147,7 @@ describe('BE-1.2 Fastify app + santé + config (10-§2)', () => {
         if (process.env.DATABASE_URL) {
             process.env.JWT_SECRET ??= 'test-jwt-secret-32-chars-minimum-xxxx';
             process.env.JWT_REFRESH_SECRET ??= 'test-refresh-secret-32-chars-min-xxxx';
-            const guest = await app.inject({ method: 'POST', url: '/api/auth/guest', payload: { pseudo: `Kb_${Date.now().toString(36).slice(-6)}` } });
+            const guest = await app.inject({ method: 'POST', url: '/api/auth/guest', payload: { pseudo: `Kb_${pseudoTail(6)}` } });
             const token = guest.json().accessToken as string;
             const res = await app.inject({
                 method: 'POST',

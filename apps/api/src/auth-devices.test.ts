@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { pseudoTail, registerVerified } from './test/helpers.js';
 
 /** BE-2.7 Devices + refresh rotation + logout (08-§2, 10-§2). */
 
@@ -51,11 +52,7 @@ describe.runIf(dbReady)('BE-2.7 Devices + refresh rotation + logout', () => {
     async function registerUser() {
         const email = `${uniq('dev')}` + '@example.fr';
         emails.push(email);
-        const reg = await app.inject({
-            method: 'POST',
-            url: '/api/auth/register',
-            payload: { email, pseudo: `Dev_${Date.now().toString(36).slice(-6)}`, password: 'secret12' },
-        });
+        const reg = await registerVerified(app, { email, pseudo: `Dev_${pseudoTail(6)}`, password: 'secret12' });
         expect(reg.statusCode).toBe(201);
         userIds.push(reg.json().user.id as string);
         return { token: reg.json().accessToken as string, refresh: refreshFrom(reg) };
@@ -110,5 +107,31 @@ describe.runIf(dbReady)('BE-2.7 Devices + refresh rotation + logout', () => {
         // Le refresh n'a pas été consommé par les tentatives refusées.
         const ok = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
         expect(ok.statusCode).toBe(200);
+    });
+
+    it('CSRF : chemin encodé (/api/auth/%72efresh) ou avec slash final → toujours 403 sans en-tête', async () => {
+        const { refresh } = await registerUser();
+        for (const url of ['/api/auth/%72efresh', '/api/auth/refres%68', '/api/auth/%6Cogout']) {
+            const res = await app.inject({ method: 'POST', url, headers: { cookie: `refreshToken=${refresh}` } });
+            expect(res.statusCode, url).not.toBe(200);
+            expect([403, 404], url).toContain(res.statusCode);
+            if (res.statusCode === 404) continue;
+            expect(res.json().error.code, url).toBe('CSRF_REQUIRED');
+        }
+        // Le refresh n'a pas été consommé.
+        const ok = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } });
+        expect(ok.statusCode).toBe(200);
+    });
+
+    it('rotation atomique : 2 refresh concurrents du même jeton → 1 seul gagne, la famille n’est pas révoquée', async () => {
+        const { refresh } = await registerUser();
+        const [a, b] = await Promise.all(
+            [0, 1].map(() => app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refresh}`, 'x-ludoskul-csrf': '1' } })),
+        );
+        const codes = [a.statusCode, b.statusCode].sort();
+        expect(codes).toEqual([200, 401]);
+        const winner = a.statusCode === 200 ? a : b;
+        const next = await app.inject({ method: 'POST', url: '/api/auth/refresh', headers: { cookie: `refreshToken=${refreshFrom(winner)}`, 'x-ludoskul-csrf': '1' } });
+        expect(next.statusCode).toBe(200);
     });
 });

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifySchema } from 'fastify';
 import { z } from 'zod';
+import { oauthConfigured } from '../modules/oauth/provider.js';
 import {
     SUBJECTS,
     abandonResponseSchema,
@@ -163,8 +164,9 @@ export async function configRoutes(app: FastifyInstance): Promise<void> {
                     subjects: SUBJECTS.map((s) => s.code),
                     daily: flag('DAILY'),
                     providers: {
-                        google: flag('PROVIDER_GOOGLE'),
-                        apple: flag('PROVIDER_APPLE'),
+                        // Revue M2 : bouton masqué tant que le fournisseur n'est pas réellement configuré.
+                        google: flag('PROVIDER_GOOGLE') && oauthConfigured('google'),
+                        apple: flag('PROVIDER_APPLE') && oauthConfigured('apple'),
                         email: flag('PROVIDER_EMAIL'),
                         phone: flag('PROVIDER_PHONE'),
                         guest: flag('PROVIDER_GUEST'),

@@ -35,7 +35,7 @@ describe.runIf(dbReady)('Classement mondial (09)', () => {
 
     async function makeUser(key: string, opts: { rankingPublic?: boolean; isChild?: boolean } = {}): Promise<void> {
         const pseudo = `Rk${key}_${tag()}`.slice(0, 16);
-        const user = await prisma.user.create({ data: { pseudo, ...opts } });
+        const user = await prisma.user.create({ data: { pseudo, rankingPublic: true, ...opts } });
         userIds.push(user.id);
         u[key] = { id: user.id, pseudo, token: await signAccessToken(user.id) };
     }
@@ -219,4 +219,47 @@ describe.runIf(dbReady)('Classement mondial (09)', () => {
         expect(payload.me).toMatchObject({ rank: 3 });
         expect(JSON.stringify(payload)).not.toContain(usr('u3').id);
     });
+
+    it('M3 : anti-abus socket — 1 abonnement/s, 3 classements max par socket, 5 connexions max par joueur', async () => {
+        const address = app.server.address() as AddressInfo | null;
+        if (!address) await app.listen({ port: 0, host: '127.0.0.1' });
+        const { port } = app.server.address() as AddressInfo;
+        const url = `http://127.0.0.1:${port}/ranking`;
+        const token = usr('u4').token;
+        const open = (): Promise<Socket> =>
+            new Promise((resolve, reject) => {
+                const s: Socket = connect(url, { transports: ['websocket'], auth: { token }, reconnection: false });
+                s.on('connect', () => resolve(s));
+                s.on('connect_error', (e) => reject(e));
+            });
+        const nextError = (s: Socket): Promise<{ code: string }> => new Promise((resolve) => s.once('ranking:error', resolve));
+        const nextUpdate = (s: Socket): Promise<unknown> => new Promise((resolve) => s.once('ranking:update', resolve));
+        const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+        const s1 = await open();
+        const firstUpdate = nextUpdate(s1);
+        s1.emit('ranking:subscribe', { exerciseCode: 'SUITE' });
+        await firstUpdate;
+        const tooFast = nextError(s1);
+        s1.emit('ranking:subscribe', { exerciseCode: 'ADD' });
+        expect((await tooFast).code).toBe('RATE_LIMITED');
+        for (const code of ['ADD', 'SUB']) {
+            await sleep(1050);
+            const upd = nextUpdate(s1);
+            s1.emit('ranking:subscribe', { exerciseCode: code });
+            await upd;
+        }
+        await sleep(1050);
+        const tooMany = nextError(s1);
+        s1.emit('ranking:subscribe', { exerciseCode: 'MUL' });
+        expect((await tooMany).code).toBe('TOO_MANY_SUBSCRIPTIONS');
+
+        const extra: Socket[] = [];
+        for (let i = 0; i < 4; i += 1) extra.push(await open());
+        await expect(open()).rejects.toThrow('TOO_MANY_CONNECTIONS');
+        for (const s of [s1, ...extra]) s.close();
+        await sleep(100);
+        const again = await open();
+        again.close();
+    }, 15_000);
 });

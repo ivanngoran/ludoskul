@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { pseudoTail, registerVerified } from './test/helpers.js';
 
 /** BE-2.10 Fusion confirmée + suppression enfant (patch 16-P1). */
 
@@ -56,14 +57,19 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
             data: { sessionId: session.id, mode: 'TRAINING', level: 1, questionIndex: 0, questionHash: `mh-${userA}`, chosen: '1', correct: true, timeMs: 400, inputMode: 'mouse' },
         });
         const answersBefore = await prisma.answer.count({ where: { session: { userId: userA } } });
-        const regB = await app.inject({
-            method: 'POST',
-            url: '/api/auth/register',
-            payload: { email: `${uniq('mergeB')}` + '@example.fr', pseudo: `MgB_${Date.now().toString(36).slice(-6)}`, password: 'secret12' },
-        });
+        const regB = await registerVerified(app, { email: `${uniq('mergeB')}` + '@example.fr', pseudo: `MgB_${pseudoTail(6)}`, password: 'secret12' });
         const userB = regB.json().user.id as string;
         const tokenB = regB.json().accessToken as string;
         userIds.push(userB);
+        // Revue E4 : le compte source (B) a un profil enfant ; il doit survivre à la fusion.
+        const kid = await app.inject({
+            method: 'POST',
+            url: '/api/family/children',
+            headers: { authorization: `Bearer ${tokenB}` },
+            payload: { pseudo: `MgK_${pseudoTail(5)}`, birthYear: 2017, consent: true },
+        });
+        expect(kid.statusCode).toBe(201);
+        const kidId = kid.json().child.id as string;
         const { normalizeEmail: norm, targetHash: th } = await import('./modules/auth/crypto.js');
         await prisma.otpChallenge.updateMany({ where: { targetHash: th('email', norm(email)) }, data: { resendAvailableAt: new Date(Date.now() - 1000) } });
         const codeRes2 = await app.inject({ method: 'POST', url: '/api/auth/email/code', payload: { email, purpose: 'merge' } });
@@ -80,17 +86,18 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
         const answersAfter = await prisma.answer.count({ where: { session: { userId: keptId } } });
         expect(answersAfter).toBe(answersBefore);
         userIds.push(keptId);
+        const kidAfter = await prisma.user.findUnique({ where: { id: kidId }, select: { parentId: true } });
+        expect(kidAfter?.parentId).toBe(keptId);
+        const familyAfter = await prisma.family.findUnique({ where: { childUserId: kidId } });
+        expect(familyAfter?.parentUserId).toBe(keptId);
+        userIds.push(kidId);
         void tokenA;
     });
 
     it('preuve expirée → 422', async () => {
         const email = `${uniq('mergeproof')}` + '@example.fr';
         emails.push(email);
-        const reg = await app.inject({
-            method: 'POST',
-            url: '/api/auth/register',
-            payload: { email, pseudo: `MgP_${Date.now().toString(36).slice(-6)}`, password: 'secret12' },
-        });
+        const reg = await registerVerified(app, { email, pseudo: `MgP_${pseudoTail(6)}`, password: 'secret12' });
         userIds.push(reg.json().user.id as string);
         const res = await app.inject({
             method: 'POST',
@@ -104,18 +111,14 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
     it('delete enfant : exclu + pseudo réservé 30j', async () => {
         const email = `${uniq('delchild')}` + '@example.fr';
         emails.push(email);
-        const reg = await app.inject({
-            method: 'POST',
-            url: '/api/auth/register',
-            payload: { email, pseudo: `DcP_${Date.now().toString(36).slice(-6)}`, password: 'secret12' },
-        });
+        const reg = await registerVerified(app, { email, pseudo: `DcP_${pseudoTail(6)}`, password: 'secret12' });
         userIds.push(reg.json().user.id as string);
         const token = reg.json().accessToken as string;
         const created = await app.inject({
             method: 'POST',
             url: '/api/family/children',
             headers: { authorization: `Bearer ${token}` },
-            payload: { pseudo: `DcK_${Date.now().toString(36).slice(-5)}`, birthYear: 2017 },
+            payload: { pseudo: `DcK_${pseudoTail(5)}`, birthYear: 2017, consent: true },
         });
         const childId = created.json().child.id as string;
         const childPseudo = created.json().child.pseudo as string;
@@ -124,5 +127,39 @@ describe.runIf(dbReady)('BE-2.10 Fusion confirmée + suppression enfant', () => 
         expect(await prisma.user.findUnique({ where: { id: childId } })).toBeNull();
         expect(await prisma.deletedPseudo.findUnique({ where: { pseudo: childPseudo } })).toBeDefined();
         await prisma.deletedPseudo.delete({ where: { pseudo: childPseudo } }).catch(() => undefined);
+    });
+
+    it('E3 : un profil enfant ne peut ni fusionner ni supprimer son compte lui-même', async () => {
+        const email = `${uniq('kidself')}` + '@example.fr';
+        emails.push(email);
+        const reg = await registerVerified(app, { email, pseudo: `KsP_${pseudoTail(6)}`, password: 'secret12' });
+        userIds.push(reg.json().user.id as string);
+        const token = reg.json().accessToken as string;
+        const created = await app.inject({
+            method: 'POST',
+            url: '/api/family/children',
+            headers: { authorization: `Bearer ${token}` },
+            payload: { pseudo: `KsK_${pseudoTail(5)}`, birthYear: 2017, consent: true },
+        });
+        const childId = created.json().child.id as string;
+        userIds.push(childId);
+        const invite = await app.inject({ method: 'POST', url: '/api/family/invite', headers: { authorization: `Bearer ${token}` }, payload: { childId } });
+        const join = await app.inject({ method: 'POST', url: '/api/family/join', payload: { token: invite.json().token } });
+        const childToken = join.json().accessToken as string;
+        const merge = await app.inject({
+            method: 'POST',
+            url: '/api/auth/merge/confirm',
+            headers: { authorization: `Bearer ${childToken}` },
+            payload: { targetEmail: email, proof: { type: 'otp', code: '123456' } },
+        });
+        expect(merge.statusCode).toBe(403);
+        const del = await app.inject({
+            method: 'DELETE',
+            url: '/api/auth/me',
+            headers: { authorization: `Bearer ${childToken}` },
+            payload: { otp: { email, code: '123456' } },
+        });
+        expect(del.statusCode).toBe(403);
+        expect(await prisma.user.findUnique({ where: { id: childId } })).not.toBeNull();
     });
 });

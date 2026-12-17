@@ -6453,6 +6453,12 @@
                     "sent": {
                       "type": "boolean"
                     },
+                    "verify": {
+                      "type": "string",
+                      "enum": [
+                        "email"
+                      ]
+                    },
                     "expiresIn": {
                       "type": "number"
                     },
@@ -6587,6 +6593,17 @@
                       "delete_account",
                       "merge"
                     ]
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
                   }
                 },
                 "required": [
@@ -6639,6 +6656,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6691,6 +6711,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6806,18 +6829,28 @@
       }
     },
     "/api/auth/email/magic": {
-      "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 32
-            },
-            "in": "query",
-            "name": "token",
-            "required": true
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "Lien accepté",
@@ -6859,6 +6892,64 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "user",
+                    "accessToken",
+                    "refreshExpiresAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Compte créé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "pseudo": {
+                          "type": "string"
+                        },
+                        "level": {
+                          "type": "number"
+                        },
+                        "xp": {
+                          "type": "number"
+                        },
+                        "guest": {
+                          "type": "boolean"
+                        },
+                        "isChild": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "pseudo"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "accessToken": {
+                      "type": "string"
+                    },
+                    "refreshExpiresAt": {
+                      "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -6936,6 +7027,39 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -6968,12 +7092,25 @@
                     "type": "integer",
                     "minimum": 1900,
                     "maximum": 2100
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
                   }
                 },
                 "required": [
                   "email",
                   "pseudo",
-                  "password"
+                  "password",
+                  "ageConfirmed",
+                  "termsVersion"
                 ],
                 "additionalProperties": false
               }
@@ -6981,52 +7118,48 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Compte créé",
+          "202": {
+            "description": "Code envoyé : le compte sera créé à la vérification (POST /api/auth/email/verify)",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "user": {
+                    "sent": {
+                      "type": "boolean"
+                    },
+                    "verify": {
+                      "type": "string",
+                      "enum": [
+                        "email"
+                      ]
+                    },
+                    "expiresIn": {
+                      "type": "number"
+                    },
+                    "resendIn": {
+                      "type": "number"
+                    },
+                    "debug": {
                       "type": "object",
                       "properties": {
-                        "id": {
+                        "code": {
                           "type": "string"
                         },
-                        "pseudo": {
+                        "magicToken": {
                           "type": "string"
-                        },
-                        "level": {
-                          "type": "number"
-                        },
-                        "xp": {
-                          "type": "number"
-                        },
-                        "guest": {
-                          "type": "boolean"
-                        },
-                        "isChild": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
-                        "id",
-                        "pseudo"
+                        "code"
                       ],
                       "additionalProperties": false
-                    },
-                    "accessToken": {
-                      "type": "string"
-                    },
-                    "refreshExpiresAt": {
-                      "type": "string"
                     }
                   },
                   "required": [
-                    "user",
-                    "accessToken",
-                    "refreshExpiresAt"
+                    "sent",
+                    "expiresIn",
+                    "resendIn"
                   ],
                   "additionalProperties": false
                 }
@@ -7068,6 +7201,39 @@
           },
           "409": {
             "description": "Erreur 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -7170,6 +7336,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7247,6 +7416,39 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -7284,6 +7486,12 @@
                   "properties": {
                     "sent": {
                       "type": "boolean"
+                    },
+                    "verify": {
+                      "type": "string",
+                      "enum": [
+                        "email"
+                      ]
                     },
                     "expiresIn": {
                       "type": "number"
@@ -7504,6 +7712,39 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -7546,6 +7787,39 @@
           },
           "400": {
             "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur 503",
             "content": {
               "application/json": {
                 "schema": {
@@ -7633,6 +7907,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7685,6 +7962,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7795,6 +8075,39 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Erreur 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -7810,11 +8123,18 @@
                 "properties": {
                   "code": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 128
                   }
                 },
                 "required": [
-                  "code"
+                  "code",
+                  "state"
                 ],
                 "additionalProperties": false
               }
@@ -8019,6 +8339,39 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Erreur 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         }
       }
@@ -8190,6 +8543,17 @@
                     "minLength": 3,
                     "maxLength": 16,
                     "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
                   }
                 },
                 "required": [
@@ -8242,6 +8606,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -8294,6 +8661,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -8473,6 +8843,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -8487,6 +8860,39 @@
           },
           "400": {
             "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -8601,17 +9007,35 @@
                           },
                           "code": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "state": {
+                            "type": "string",
+                            "minLength": 16,
+                            "maxLength": 128
                           }
                         },
                         "required": [
                           "type",
                           "provider",
-                          "code"
+                          "code",
+                          "state"
                         ],
                         "additionalProperties": false
                       }
                     ]
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
                   }
                 },
                 "required": [
@@ -8750,6 +9174,105 @@
           },
           "422": {
             "description": "Erreur 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Erreur 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur 503",
             "content": {
               "application/json": {
                 "schema": {
@@ -9402,11 +9925,18 @@
                     "type": "integer",
                     "minimum": 1900,
                     "maximum": 2100
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
                   "pseudo",
-                  "birthYear"
+                  "birthYear",
+                  "consent"
                 ],
                 "additionalProperties": false
               }
@@ -9492,8 +10022,74 @@
               }
             }
           },
+          "401": {
+            "description": "Erreur 401",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "403": {
             "description": "Erreur 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur 409",
             "content": {
               "application/json": {
                 "schema": {
@@ -9746,7 +10342,28 @@
       }
     },
     "/api/family/join": {
-      "get": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Enfant connecté",
@@ -9788,6 +10405,9 @@
                     },
                     "refreshExpiresAt": {
                       "type": "string"
+                    },
+                    "alreadyRegistered": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -9868,6 +10488,39 @@
           },
           "422": {
             "description": "Erreur 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
             "content": {
               "application/json": {
                 "schema": {
@@ -10302,6 +10955,20 @@
                   "accessibility": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "ageConfirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "termsVersion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16
+                  },
+                  "rankingPublic": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -10322,6 +10989,9 @@
                     },
                     "pseudo": {
                       "type": "string"
+                    },
+                    "rankingPublic": {
+                      "type": "boolean"
                     },
                     "avatarId": {
                       "type": "string"
@@ -10410,6 +11080,39 @@
               }
             }
           },
+          "403": {
+            "description": "Erreur 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "409": {
             "description": "Erreur 409",
             "content": {
@@ -10457,6 +11160,39 @@
               }
             }
           },
+          "400": {
+            "description": "Erreur 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "401": {
             "description": "Erreur 401",
             "content": {
@@ -10492,6 +11228,72 @@
           },
           "403": {
             "description": "Erreur 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur 503",
             "content": {
               "application/json": {
                 "schema": {
@@ -10584,13 +11386,20 @@
                           },
                           "code": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "maxLength": 2048
+                          },
+                          "state": {
+                            "type": "string",
+                            "minLength": 16,
+                            "maxLength": 128
                           }
                         },
                         "required": [
                           "type",
                           "provider",
-                          "code"
+                          "code",
+                          "state"
                         ],
                         "additionalProperties": false
                       }
@@ -10724,6 +11533,39 @@
               }
             }
           },
+          "403": {
+            "description": "Erreur 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "409": {
             "description": "Erreur 409",
             "content": {
@@ -10759,6 +11601,105 @@
           },
           "422": {
             "description": "Erreur 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Erreur 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur 503",
             "content": {
               "application/json": {
                 "schema": {

@@ -31,12 +31,20 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
         }
         const next = randomToken();
         const refreshExpiresAt = new Date(Date.now() + REFRESH_TTL_MS);
-        await prisma.$transaction([
-            prisma.authRefresh.update({ where: { id: stored.id }, data: { revokedAt: new Date() } }),
-            prisma.authRefresh.create({
+        // Rotation atomique : seule la requête qui révoque réellement l'ancien jeton (revokedAt nul) en émet
+        // un nouveau. Deux refresh concurrents avec le même cookie (2 onglets) → le perdant reçoit 401 sans nouveau
+        // jeton ; toute réutilisation ULTÉRIEURE de l'ancien jeton déclenche la révocation de famille ci-dessus.
+        const rotated = await prisma.$transaction(async (tx) => {
+            const revoked = await tx.authRefresh.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() } });
+            if (revoked.count !== 1) return false;
+            await tx.authRefresh.create({
                 data: { userId: stored.userId, deviceId: stored.deviceId, tokenHash: refreshTokenHash(next), expiresAt: refreshExpiresAt },
-            }),
-        ]);
+            });
+            return true;
+        });
+        if (!rotated) {
+            return reply.status(401).send(errorBody('TOKEN_EXPIRED', 'Session expirée, reconnecte-toi'));
+        }
         if (stored.deviceId) {
             await prisma.device.update({ where: { id: stored.deviceId }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
         }

@@ -18,9 +18,12 @@ describe.runIf(dbReady)('BE-2.4 Téléphone/WhatsApp OTP + fallback SMS', () => 
         process.env.JWT_SECRET ??= 'test-jwt-secret-32-chars-minimum-xxxx';
         process.env.JWT_REFRESH_SECRET ??= 'test-refresh-secret-32-chars-min-xxxx';
         app = await buildApp();
+        // Numéros fixes : on purge leurs anciens OTP (sinon le plafond 5 codes/h/numéro casse les relances rapprochées).
+        await prisma.otpChallenge.deleteMany({ where: { targetHash: { in: ['+33612345678', '+33698765432', '+33711112233'].map(phoneHash) } } });
     });
 
     afterAll(async () => {
+        await prisma?.otpChallenge.deleteMany({ where: { targetHash: { in: hashes } } }).catch(() => undefined);
         for (const hash of hashes) {
             const identity = await prisma?.identity
                 .findUnique({ where: { phoneHash: hash }, select: { userId: true } })

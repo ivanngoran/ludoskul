@@ -9,12 +9,13 @@ import {
     errorResponseSchema,
     familyChildrenSchema,
     familyChildSchema,
+    familyJoinBodySchema,
     familyInviteResultSchema,
     guestSchema,
     guestUpgradeSchema,
     identityListSchema,
     loginSchema,
-    magicQuerySchema,
+    magicBodySchema,
     meSchema,
     mergeConfirmSchema,
     mergeResultSchema,
@@ -65,17 +66,19 @@ export const authSchemas: Record<string, FastifySchema> = {
         body: json(emailVerifySchema),
         response: { ...ok(200, 'Vérifié', sessionTokensSchema), ...ok(201, 'Compte créé', sessionTokensSchema), ...err(400, 422, 429) },
     },
+    // Lien magique : la page front /auth/magic poste le jeton (jamais de GET qui pose un cookie).
     emailMagic: {
-        querystring: json(magicQuerySchema),
-        response: { ...ok(200, 'Lien accepté', sessionTokensSchema), ...err(400, 422) },
+        body: json(magicBodySchema),
+        response: { ...ok(200, 'Lien accepté', sessionTokensSchema), ...ok(201, 'Compte créé', sessionTokensSchema), ...err(400, 422, 429) },
     },
+    // Revue E1/M8 : aucun compte avant la preuve de l'email ; réponse identique que l'adresse existe ou non.
     register: {
         body: json(registerSchema),
-        response: { ...ok(201, 'Compte créé', sessionTokensSchema), ...err(400, 409) },
+        response: { ...ok(202, 'Code envoyé : le compte sera créé à la vérification (POST /api/auth/email/verify)', otpSentSchema), ...err(400, 409, 429) },
     },
     login: {
         body: json(loginSchema),
-        response: { ...ok(200, 'Connecté', sessionTokensSchema), ...err(400, 401) },
+        response: { ...ok(200, 'Connecté', sessionTokensSchema), ...err(400, 401, 429) },
     },
     passwordForgot: {
         body: json(passwordForgotSchema),
@@ -83,17 +86,18 @@ export const authSchemas: Record<string, FastifySchema> = {
     },
     passwordReset: {
         body: json(passwordResetSchema),
-        response: { ...ok(200, 'Mot de passe réinitialisé', passwordResetResultSchema), ...err(400, 422) },
+        response: { ...ok(200, 'Mot de passe réinitialisé', passwordResetResultSchema), ...err(400, 422, 429) },
     },
+    // Pose le cookie signé `oauthState` (HttpOnly, SameSite=Lax) ; 503 OAUTH_PROVIDER_NOT_CONFIGURED si non configuré.
     oauthUrl: {
-        response: { ...ok(200, 'URL OAuth', oauthUrlSchema), ...err(400) },
+        response: { ...ok(200, 'URL OAuth', oauthUrlSchema), ...err(400, 503) },
     },
     oauthCallback: {
-        response: { ...ok(200, 'Connecté', sessionTokensSchema), ...ok(201, 'Compte créé', sessionTokensSchema), ...err(400, 422, 502) },
+        response: { ...ok(200, 'Connecté', sessionTokensSchema), ...ok(201, 'Compte créé', sessionTokensSchema), ...err(400, 422, 502, 503) },
     },
     oauthLink: {
         body: json(oauthLinkSchema),
-        response: { ...ok(200, 'Provider lié', oauthLinkResultSchema), ...err(400, 401, 409, 422, 502) },
+        response: { ...ok(200, 'Provider lié', oauthLinkResultSchema), ...err(400, 401, 409, 422, 502, 503) },
     },
     phoneCode: {
         body: json(phoneCodeSchema),
@@ -105,11 +109,11 @@ export const authSchemas: Record<string, FastifySchema> = {
     },
     guest: {
         body: json(guestSchema),
-        response: { ...ok(201, 'Invité créé', sessionTokensSchema), ...err(400) },
+        response: { ...ok(201, 'Invité créé', sessionTokensSchema), ...err(400, 429) },
     },
     guestUpgrade: {
         body: json(guestUpgradeSchema),
-        response: { ...ok(200, 'Compte sauvegardé', upgradeResultSchema), ...err(400, 401, 422) },
+        response: { ...ok(200, 'Compte sauvegardé', upgradeResultSchema), ...err(400, 401, 422, 429, 502, 503) },
     },
     identities: {
         response: { ...ok(200, 'Providers liés', identityListSchema), ...err(401) },
@@ -135,18 +139,19 @@ export const authSchemas: Record<string, FastifySchema> = {
     },
     patchMe: {
         body: json(patchMeSchema),
-        response: { ...ok(200, 'Profil mis à jour', patchMeResultSchema), ...err(400, 401, 409) },
+        response: { ...ok(200, 'Profil mis à jour', patchMeResultSchema), ...err(400, 401, 403, 409) },
     },
     deleteMe: {
-        response: { 204: { description: 'Compte supprimé' }, ...err(401, 403) },
+        response: { 204: { description: 'Compte supprimé' }, ...err(400, 401, 403, 429, 503) },
     },
     mergeConfirm: {
         body: json(mergeConfirmSchema),
-        response: { ...ok(200, 'Comptes fusionnés', mergeResultSchema), ...err(400, 401, 409, 422) },
+        response: { ...ok(200, 'Comptes fusionnés', mergeResultSchema), ...err(400, 401, 403, 409, 422, 429, 502, 503) },
     },
+    // Revue M7 : `consent: true` obligatoire, profil enfant interdit, 10 enfants max (409 CHILDREN_LIMIT).
     createChild: {
         body: json(familyChildSchema),
-        response: { ...ok(201, 'Enfant créé', createChildSchema), ...err(400, 403) },
+        response: { ...ok(201, 'Enfant créé', createChildSchema), ...err(400, 401, 403, 409) },
     },
     listChildren: {
         response: { ...ok(200, 'Enfants', familyChildrenSchema), ...err(401) },
@@ -155,7 +160,8 @@ export const authSchemas: Record<string, FastifySchema> = {
         response: { ...ok(200, 'Code famille', familyInviteResultSchema), ...err(400, 401, 403) },
     },
     familyJoin: {
-        response: { ...ok(200, 'Enfant connecté', sessionTokensSchema), ...err(400, 404, 422) },
+        body: json(familyJoinBodySchema),
+        response: { ...ok(200, 'Enfant connecté', sessionTokensSchema), ...err(400, 404, 422, 429) },
     },
     patchChild: {
         body: json(patchChildSchema),

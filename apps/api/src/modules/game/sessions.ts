@@ -46,8 +46,35 @@ export class GameError extends Error {
     }
 }
 
-/** Temps d'interface toléré entre deux questions (intro niveau 1 s, feedback ≤ 2,5 s, réseau). */
-export const UI_GRACE_MS = 4000;
+/**
+ * Marge serveur entre l'heure de service et la réponse (revue « chrono arcade ») : 1,5 s de réseau/rendu
+ * PLUS le temps d'interface réellement imposé par le front avant la question (GameView) — intro de niveau
+ * 1 s, feedback auto 1,2 s (bonne réponse) ou 2,5 s (erreur). Plus de marge fixe de 4 s exploitable.
+ */
+export const NETWORK_GRACE_MS = 1500;
+export const LEVEL_INTRO_MS = 1000;
+export const FEEDBACK_CORRECT_MS = 1200;
+export const FEEDBACK_WRONG_MS = 2500;
+/** Marge maximale possible (compatibilité : borne haute utilisée par les tests). */
+export const UI_GRACE_MS = NETWORK_GRACE_MS + FEEDBACK_WRONG_MS;
+
+export function arcadeGraceMs(previous: { correct: boolean } | null): number {
+    if (!previous) return NETWORK_GRACE_MS + LEVEL_INTRO_MS;
+    return NETWORK_GRACE_MS + (previous.correct ? FEEDBACK_CORRECT_MS : FEEDBACK_WRONG_MS);
+}
+
+/**
+ * Heuristique anti-robot : des temps de réponse quasi identiques (coefficient de variation < 8 % sur
+ * ≥ 15 réponses) ne sont pas humains → session `flagged` (revue humaine 09-§4), jamais bannie automatiquement.
+ */
+export function tooRegular(timesMs: readonly number[]): boolean {
+    const t = timesMs.filter((v) => v > 0);
+    if (t.length < 15) return false;
+    const mean = t.reduce((a, b) => a + b, 0) / t.length;
+    if (mean <= 0) return false;
+    const variance = t.reduce((a, b) => a + (b - mean) ** 2, 0) / t.length;
+    return Math.sqrt(variance) / mean < 0.08;
+}
 const MAX_TRAINING_TIME_MS = 3_600_000;
 const FARM_ANSWERS_PER_HOUR = 500;
 
@@ -347,11 +374,13 @@ export async function submitAnswer(userId: string, id: string, body: AnswerInput
             const elapsed = Math.max(0, now.getTime() - s.servedAt.getTime());
             let effective: number;
             if (arcade) {
-                if (!timedOut && (body.timeMs > limitMs + ARCADE_TOLERANCE_MS || elapsed > limitMs + ARCADE_TOLERANCE_MS + UI_GRACE_MS)) {
+                const previous = body.index === 0 ? null : (answers.find((a) => a.level === body.level && a.blockIndex === block && a.questionIndex === body.index - 1) ?? null);
+                const grace = arcadeGraceMs(previous);
+                if (!timedOut && (body.timeMs > limitMs + ARCADE_TOLERANCE_MS || elapsed > limitMs + ARCADE_TOLERANCE_MS + grace)) {
                     throw reject('TIME_EXPIRED', 'Temps écoulé pour cette question.');
                 }
                 // Temps retenu : jamais plus court que le temps serveur (moins la marge d'interface).
-                effective = timedOut ? limitMs : Math.min(limitMs + ARCADE_TOLERANCE_MS, Math.max(body.timeMs, elapsed - UI_GRACE_MS));
+                effective = timedOut ? limitMs : Math.min(limitMs + ARCADE_TOLERANCE_MS, Math.max(body.timeMs, elapsed - grace));
             } else {
                 effective = Math.min(body.timeMs, MAX_TRAINING_TIME_MS);
             }
@@ -524,6 +553,7 @@ async function suspicious(tx: Tx, s: SessionWithCode, state: ArcadeRunState, ans
     const totalMs = answers.reduce((sum, a) => sum + a.timeMs, 0);
     if (avg < 600 && accuracyPercent(state.correct, state.total) > 95) return true;
     if (state.correct === 45 && totalMs < 60_000) return true;
+    if (tooRegular(answers.filter((a) => !a.timedOut).map((a) => a.timeMs))) return true;
     const lastHour = await tx.session.count({
         where: { userId: s.userId, exerciseId: s.exerciseId, mode: 'ARCADE', createdAt: { gte: new Date(now.getTime() - 3600_000) } },
     });
