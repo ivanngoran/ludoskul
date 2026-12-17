@@ -1,4 +1,5 @@
 import type { ExerciseCode, InputMode, SessionMode } from '@ludoskul/shared/catalog';
+import { TERMS_VERSION } from '@ludoskul/shared';
 import { api, apiRequest } from './client.js';
 import type {
     AbandonResponse,
@@ -38,43 +39,64 @@ export type OtpPurpose = 'register' | 'login' | 'link' | 'reset_password' | 'del
 export type UpgradeProof =
     | { type: 'email'; email: string; code: string }
     | { type: 'phone'; phone: string; code: string }
-    | { type: 'oauth'; provider: OAuthProvider; code: string };
+    | { type: 'oauth'; provider: OAuthProvider; code: string; state: string };
+
+/** Attestation « 15 ans ou plus » + CGU en vigueur (revue E5) : envoyée seulement si la case est cochée. */
+export interface Attestation {
+    ageConfirmed?: true;
+    termsVersion?: string;
+}
+
+export function attestation(confirmed: boolean): Attestation {
+    return confirmed ? { ageConfirmed: true, termsVersion: TERMS_VERSION } : {};
+}
 
 /** Endpoints 08/08b/16 (le front n'invente aucun chemin). */
 export const endpoints = {
     // --- Auth (08b-§4)
     flags: () => api.get<ConfigFlags>('/api/config/flags'),
     me: () => api.get<AuthUser>('/api/auth/me'),
-    patchMe: (body: Partial<Pick<AuthUser, 'pseudo' | 'avatarId' | 'country' | 'theme'>> & { accessibility?: Record<string, unknown> }) =>
+    patchMe: (
+        body: Partial<Pick<AuthUser, 'pseudo' | 'avatarId' | 'country' | 'theme' | 'rankingPublic'>> & { accessibility?: Record<string, unknown> } & Attestation,
+    ) =>
         api.patch<AuthUser>('/api/auth/me', body),
-    deleteMe: (body: { password?: string; otp?: { email: string; code: string } }) => api.del<null>('/api/auth/me', body),
+    deleteMe: (body: { password?: string; otp?: { email: string; code: string }; oauth?: { provider: OAuthProvider; code: string; state: string } }) =>
+        api.del<null>('/api/auth/me', body),
     logout: () => apiRequest<null>('/api/auth/logout', { method: 'POST', body: {}, retryOn401: false }),
     guest: (pseudo: string) => api.post<SessionTokens>('/api/auth/guest', { pseudo }),
-    guestUpgrade: (proof: UpgradeProof) => api.post<SessionTokens & { upgraded: boolean }>('/api/auth/guest/upgrade', { proof }),
+    guestUpgrade: (proof: UpgradeProof, attest: Attestation = {}) =>
+        api.post<SessionTokens & { upgraded: boolean }>('/api/auth/guest/upgrade', { proof, ...attest }),
     emailCode: (email: string, purpose: OtpPurpose = 'login') => api.post<OtpSent>('/api/auth/email/code', { email, purpose }),
-    emailVerify: (body: { email: string; code: string; pseudo?: string }) => api.post<SessionTokens>('/api/auth/email/verify', body),
-    emailMagic: (token: string) => api.get<SessionTokens>('/api/auth/email/magic', { token }),
+    emailVerify: (body: { email: string; code: string; pseudo?: string } & Attestation) => api.post<SessionTokens>('/api/auth/email/verify', body),
+    /** Lien magique : la page front POSTe le jeton (un GET ne consomme rien, revue « faibles »). */
+    emailMagic: (token: string) => api.post<SessionTokens>('/api/auth/email/magic', { token }),
     phoneCode: (phone: string, channel: 'auto' | 'whatsapp' | 'sms' = 'auto') => api.post<OtpSent>('/api/auth/phone/code', { phone, channel }),
-    phoneVerify: (body: { phone: string; code: string; pseudo?: string }) => api.post<SessionTokens>('/api/auth/phone/verify', body),
+    phoneVerify: (body: { phone: string; code: string; pseudo?: string } & Attestation) => api.post<SessionTokens>('/api/auth/phone/verify', body),
     login: (emailOrPseudo: string, password: string) => api.post<SessionTokens>('/api/auth/login', { emailOrPseudo, password }),
-    register: (body: { email: string; pseudo: string; password: string; birthYear?: number }) => api.post<SessionTokens>('/api/auth/register', body),
+    /**
+     * Inscription en 2 temps (revues E1/M8) : 202 + code envoyé ; le compte naît à `emailVerify`.
+     * Réponse identique que l'adresse soit déjà inscrite ou non.
+     */
+    register: (body: { email: string; pseudo: string; password: string; birthYear?: number }) =>
+        api.post<OtpSent>('/api/auth/register', { ...body, ageConfirmed: true, termsVersion: TERMS_VERSION }),
     passwordForgot: (email: string) => api.post<OtpSent>('/api/auth/password/forgot', { email }),
     passwordReset: (body: { email: string; code: string; newPassword: string }) => api.post<{ reset: boolean }>('/api/auth/password/reset', body),
     oauthUrl: (provider: OAuthProvider, redirect: string) => api.get<{ url: string; state?: string }>(`/api/auth/oauth/${provider}/url`, { redirect }),
     oauthCallback: (provider: OAuthProvider, code: string, state: string) =>
         api.get<SessionTokens>(`/api/auth/oauth/${provider}/callback`, { code, state }),
-    oauthLink: (provider: OAuthProvider, code: string) => api.post<{ linked: boolean }>(`/api/auth/oauth/${provider}/link`, { code }),
+    oauthLink: (provider: OAuthProvider, code: string, state: string) => api.post<{ linked: boolean }>(`/api/auth/oauth/${provider}/link`, { code, state }),
     identities: () => api.get<{ identities: Identity[] }>('/api/auth/identities'),
     unlinkIdentity: (provider: string) => api.del<null>(`/api/auth/identities/${encodeURIComponent(provider)}`),
     devices: () => api.get<{ devices: Device[] }>('/api/auth/devices'),
     revokeDevice: (id: string) => api.del<null>(`/api/auth/devices/${encodeURIComponent(id)}`),
     // --- Famille
     children: () => api.get<{ children: Child[] }>('/api/family/children'),
-    createChild: (pseudo: string, birthYear: number) => api.post<{ child: Child }>('/api/family/children', { pseudo, birthYear }),
+    /** `consent: true` = case de consentement parental cochée (revue M7). */
+    createChild: (pseudo: string, birthYear: number) => api.post<{ child: Child }>('/api/family/children', { pseudo, birthYear, consent: true }),
     patchChild: (id: string, rankingPublic: boolean) => api.patch<{ child: Child }>(`/api/family/children/${encodeURIComponent(id)}`, { rankingPublic }),
     deleteChild: (id: string) => api.del<null>(`/api/family/children/${encodeURIComponent(id)}`, {}),
     familyInvite: (childId: string) => api.post<{ token: string; expiresIn: number }>('/api/family/invite', { childId }),
-    familyJoin: (token: string) => api.get<SessionTokens>('/api/family/join', { token }),
+    familyJoin: (token: string) => api.post<SessionTokens>('/api/family/join', { token }),
     // --- Exercices, défi, progression
     exercises: () => api.get<{ exercises: ExerciseListItem[] }>('/api/exercises'),
     exercise: (code: ExerciseCode) => api.get<ExerciseDetail>(`/api/exercises/${code}`),

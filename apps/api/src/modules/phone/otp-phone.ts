@@ -2,7 +2,6 @@ import { parsePhoneNumberWithError } from 'libphonenumber-js';
 import { getPrisma } from '../auth/db.js';
 import {
     OTP_CODES_PER_HOUR,
-    OTP_MAX_ATTEMPTS,
     PHONE_OTP_TTL_MS,
     RESEND_COOLDOWN_MS,
     decryptTarget,
@@ -12,9 +11,9 @@ import {
     randomOtpCode,
     sha256Hex,
     targetHash,
-    verifyOtpCode,
 } from '../auth/crypto.js';
-import { failure, type OtpFailure } from '../auth/otp.js';
+import { attemptChallenge, failure, type OtpFailure } from '../auth/otp.js';
+import { exposeOtpDebug } from '../env.js';
 
 /**
  * BE-2.4 Téléphone/WhatsApp OTP + fallback SMS (08b-§1/§4, 10-§2).
@@ -79,6 +78,11 @@ export async function sendPhoneCode(e164: string, channel: 'auto' | PhoneChannel
     }
     const code = randomOtpCode();
     const now = Date.now();
+    // Un seul code valide à la fois par numéro.
+    await prisma.otpChallenge.updateMany({
+        where: { targetHash: target, consumedAt: null, channel: { in: ['whatsapp', 'sms'] } },
+        data: { consumedAt: new Date(now) },
+    });
     let used: PhoneChannel = channel === 'sms' ? 'sms' : 'whatsapp';
     if (channel !== 'sms') {
         const delivered = await deliverWhatsApp(e164, code);
@@ -101,7 +105,7 @@ export async function sendPhoneCode(e164: string, channel: 'auto' | PhoneChannel
         },
     });
     const result: PhoneSendResult = { sent: true, channel: used, expiresIn: 300, resendIn: 60, masked: maskPhone(e164) };
-    if (process.env.NODE_ENV !== 'production') {
+    if (exposeOtpDebug()) {
         result.debug = { code };
     }
     return result;
@@ -117,21 +121,8 @@ export async function verifyPhoneCode(e164: string, code: string): Promise<{ cha
     if (!challenge) {
         return failure(422, 'INVALID_OTP', 'Code invalide. Demande un nouveau code.');
     }
-    if (challenge.expiresAt.getTime() <= Date.now()) {
-        return failure(422, 'OTP_EXPIRED', 'Code expiré. Demande un nouveau code.');
-    }
-    if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
-        await prisma.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: new Date() } });
-        return failure(422, 'OTP_TOO_MANY_ATTEMPTS', 'Trop de tentatives. Demande un nouveau code.');
-    }
-    const valid = await verifyOtpCode(challenge.codeHash, code);
-    if (!valid) {
-        const attempts = challenge.attempts + 1;
-        await prisma.otpChallenge.update({ where: { id: challenge.id }, data: { attempts } });
-        return failure(422, 'INVALID_OTP', 'Code invalide. Réessaie.');
-    }
-    await prisma.otpChallenge.update({ where: { id: challenge.id }, data: { consumedAt: new Date() } });
-    return { challengeId: challenge.id };
+    // Revue E2 : incrément atomique conditionnel partagé avec l'email.
+    return attemptChallenge(challenge, code);
 }
 
 export function decryptPhoneTarget(encrypted: string | null): string | null {

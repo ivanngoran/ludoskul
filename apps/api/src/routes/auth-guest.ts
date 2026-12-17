@@ -1,15 +1,24 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { guestSchema, guestUpgradeSchema, type upgradeProofSchema } from '@ludoskul/shared';
+import { pseudoGuard } from '../modules/auth/pseudo-guard.js';
 import { z } from 'zod';
 import { getPrisma } from '../modules/auth/db.js';
-import { encryptTarget, errorBody, normalizeEmail } from '../modules/auth/crypto.js';
+import { encryptTarget, errorBody, normalizeEmail, targetHash } from '../modules/auth/crypto.js';
 import { issueSession, requireUserId } from '../modules/auth/session.js';
 import { authSchemas } from './auth-schemas.js';
-import { verifyEmailCode, type OtpFailure } from '../modules/auth/otp.js';
+import { sendFailure, verifyEmailCode, type OtpFailure } from '../modules/auth/otp.js';
 import { normalizePhone, phoneHash, verifyPhoneCode } from '../modules/phone/otp-phone.js';
-import { exchangeCode } from '../modules/oauth/provider.js';
-import { ensureUniquePseudo, findUserByEmail } from '../modules/auth/users.js';
+import { verifyOAuthProof } from '../modules/oauth/provider.js';
+import { attestationData, claimVerifiedEmail, ensureUniquePseudo } from '../modules/auth/users.js';
 import { mergeGameData } from '../modules/game/merge.js';
+import { HOUR_MS, enforceLimits } from '../modules/limits.js';
+import { limitOtpVerify } from './auth-email.js';
+
+/** Créations d'invités par IP et par heure (revue M7) ; ajustable pour une classe derrière un NAT. */
+function guestPerIpPerHour(): number {
+    const v = Number(process.env.GUEST_PER_IP_PER_HOUR);
+    return Number.isFinite(v) && v > 0 ? v : 30;
+}
 
 type UpgradeProof = z.infer<typeof upgradeProofSchema>;
 type UpgradeIdentity =
@@ -18,30 +27,38 @@ type UpgradeIdentity =
     | { provider: 'google' | 'apple'; providerSub: string; emailLower: string | null };
 
 async function resolveUpgradeProof(
+    app: FastifyInstance,
+    req: FastifyRequest,
+    reply: FastifyReply,
     proof: UpgradeProof,
-): Promise<{ targetUserId: string | null; identityData: UpgradeIdentity } | OtpFailure | { status: number; code: string; message: string }> {
+): Promise<{ targetUserId: string | null; identityData: UpgradeIdentity } | OtpFailure | { status: number; code: string; message: string } | 'limited'> {
     const prisma = getPrisma();
     if (proof.type === 'email') {
         const email = normalizeEmail(proof.email);
+        if (!(await limitOtpVerify(app, req, reply, targetHash('email', email)))) return 'limited';
         const checked = await verifyEmailCode(email, proof.code);
         if ('status' in checked) return checked;
-        const owner = await findUserByEmail(email);
+        // Preuve fraîche : un compte non vérifié portant cet email est repris (revue E1).
+        const owner = await claimVerifiedEmail(email);
         return { targetUserId: owner?.id ?? null, identityData: { provider: 'email', providerSub: `email:${email}`, emailLower: email } };
     }
     if (proof.type === 'phone') {
         const e164 = normalizePhone(proof.phone);
         if (!e164) return { status: 400, code: 'PHONE_INVALID', message: 'Numéro invalide.' };
+        const hash = phoneHash(e164);
+        if (!(await limitOtpVerify(app, req, reply, hash))) return 'limited';
         const checked = await verifyPhoneCode(e164, proof.code);
         if ('status' in checked) return checked;
-        const hash = phoneHash(e164);
         const owner = await prisma.identity.findUnique({ where: { phoneHash: hash }, select: { userId: true } });
         return {
             targetUserId: owner?.userId ?? null,
             identityData: { provider: 'phone', providerSub: `phone:${hash.slice(0, 24)}`, phoneHashValue: hash, phoneEncrypted: encryptTarget(e164) },
         };
     }
-    const profile = await exchangeCode(proof.provider, proof.code, 'upgrade');
-    if (!profile || !profile.emailVerified) {
+    if (!(await enforceLimits(app.limiter, reply, [{ key: `otpv:ip:${req.ip}`, max: 20, windowMs: HOUR_MS }]))) return 'limited';
+    const profile = await verifyOAuthProof(req, reply, proof.provider, proof.code, proof.state);
+    if ('status' in profile) return profile;
+    if (!profile.emailVerified) {
         return { status: 422, code: 'PROVIDER_ERROR', message: 'Preuve OAuth invalide. Réessaie.' };
     }
     const owner = await prisma.identity.findUnique({
@@ -67,14 +84,18 @@ async function resolveUpgradeProof(
  */
 
 export async function guestRoutes(app: FastifyInstance): Promise<void> {
-    app.post('/api/auth/guest', { schema: authSchemas.guest }, async (req, reply) => {
+    app.post('/api/auth/guest', { schema: authSchemas.guest, preValidation: pseudoGuard }, async (req, reply) => {
         const parsed = guestSchema.safeParse(req.body);
         if (!parsed.success) {
             return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Pseudo invalide (3-16, lettres/chiffres/_/-)'));
         }
+        if (!(await enforceLimits(app.limiter, reply, [{ key: `guest:ip:${req.ip}`, max: guestPerIpPerHour(), windowMs: HOUR_MS }], 'Trop de comptes invités créés depuis cette connexion. Réessaie plus tard.'))) {
+            return reply;
+        }
         const prisma = getPrisma();
         const pseudo = await ensureUniquePseudo(parsed.data.pseudo);
-        const user = await prisma.user.create({ data: { pseudo, guest: true }, select: { id: true, pseudo: true } });
+        // Invité : jamais dans le Top public (revue E5, données de mineurs possibles).
+        const user = await prisma.user.create({ data: { pseudo, guest: true, rankingPublic: false }, select: { id: true, pseudo: true } });
         const { accessToken, refreshExpiresAt } = await issueSession(reply, user.id, 'invité');
         return reply.status(201).send({
             user: { id: user.id, pseudo: user.pseudo, guest: true },
@@ -100,11 +121,9 @@ export async function guestRoutes(app: FastifyInstance): Promise<void> {
             return { upgraded: true, already: true, user: { id: guest.id, pseudo: guest.pseudo }, accessToken, refreshExpiresAt };
         }
         const proof = parsed.data.proof;
-        const resolved = await resolveUpgradeProof(proof);
-        if ('status' in resolved) {
-            const { sendFailure } = await import('../modules/auth/otp.js');
-            return sendFailure(reply, resolved);
-        }
+        const resolved = await resolveUpgradeProof(app, req, reply, proof);
+        if (resolved === 'limited') return reply;
+        if ('status' in resolved) return sendFailure(reply, resolved);
         const { targetUserId, identityData } = resolved;
 
         if (targetUserId && targetUserId !== guestId) {
@@ -113,8 +132,9 @@ export async function guestRoutes(app: FastifyInstance): Promise<void> {
             const { accessToken, refreshExpiresAt } = await issueSession(reply, user.id);
             return { upgraded: true, user: { id: user.id, pseudo: user.pseudo }, accessToken, refreshExpiresAt };
         }
+        const attested = attestationData({ ageConfirmed: parsed.data.ageConfirmed, termsVersion: parsed.data.termsVersion });
         await prisma.$transaction(async (tx) => {
-            await tx.user.update({ where: { id: guestId }, data: { guest: false } });
+            await tx.user.update({ where: { id: guestId }, data: { guest: false, ...attested } });
             if (identityData.provider === 'email') {
                 await tx.user.update({ where: { id: guestId }, data: { email: identityData.emailLower } });
                 await tx.identity.create({
@@ -162,8 +182,12 @@ export async function mergeGuestIntoUser(guestId: string, targetId: string, iden
         // Jeu (sessions, classement, progression, badges, défis, XP) : fusion sans conflit d'unicité.
         await mergeGameData(tx, guestId, targetId);
         await tx.device.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
+        // Moyens de connexion de la source conservés sur le compte gardé (0 perte d'accès).
+        await tx.identity.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
         await tx.authRefresh.updateMany({ where: { userId: guestId }, data: { userId: targetId } });
         await tx.family.updateMany({ where: { parentUserId: guestId }, data: { parentUserId: targetId } });
+        // Revue E4 : les profils enfants suivent le parent conservé (sinon supprimés en cascade avec la source).
+        await tx.user.updateMany({ where: { parentId: guestId }, data: { parentId: targetId } });
         if (identityData?.provider === 'email') {
             const clash = await tx.identity.findUnique({ where: { emailLower: identityData.emailLower } });
             if (!clash) {

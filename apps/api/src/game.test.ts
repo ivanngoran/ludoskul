@@ -13,6 +13,7 @@ import {
     type ExerciseCode,
 } from '@ludoskul/shared';
 import { buildApp } from './app.js';
+import { pseudoTail } from './test/helpers.js';
 
 /**
  * BE-3 → BE-6 : sessions persistées + anti-triche + XP/badges (07, 08-§3, 09-§4) — DB live.
@@ -62,12 +63,18 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
         await prisma?.$disconnect();
     });
 
-    async function guest(): Promise<{ id: string; token: string; pseudo: string }> {
-        const pseudo = uniq('G').slice(0, 16);
+    /**
+     * Joueur invité. Revue E5 : un invité n'est jamais public au classement ; `public: true` simule
+     * un compte ayant attesté 15+ (cas nominal des tests de classement).
+     */
+    async function guest(opts: { public?: boolean } = { public: true }): Promise<{ id: string; token: string; pseudo: string }> {
+        const pseudo = `G_${pseudoTail(8)}`;
         const res = await app.inject({ method: 'POST', url: '/api/auth/guest', payload: { pseudo } });
         expect(res.statusCode).toBe(201);
         const id = res.json().user.id as string;
         userIds.push(id);
+        expect((await prisma.user.findUniqueOrThrow({ where: { id } })).rankingPublic).toBe(false);
+        if (opts.public) await prisma.user.update({ where: { id }, data: { rankingPublic: true, ageConfirmedAt: new Date(), termsVersion: 'v1' } });
         return { id, token: res.json().accessToken as string, pseudo: res.json().user.pseudo as string };
     }
 
@@ -104,13 +111,19 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
     }
 
     /** Joue un niveau arcade : `wrong` = index des questions ratées volontairement. */
-    async function playArcadeLevel(token: string, sessionId: string, level: number, wrong: number[] = [], timeMs = 1500): Promise<Array<Record<string, Json>>> {
+    /** Temps de réponse humain : 1,5 s ± variation déterministe (sinon l'heuristique « trop régulier » se déclenche). */
+    function humanTime(level: number, index: number): number {
+        return 1500 + (((level * 3 + index) * 97) % 1200) - 600;
+    }
+
+    async function playArcadeLevel(token: string, sessionId: string, level: number, wrong: number[] = [], fixedTimeMs?: number): Promise<Array<Record<string, Json>>> {
         const served = await call(token, 'GET', `/api/sessions/${sessionId}/questions?level=${level}`);
         expect(served.status).toBe(200);
         const real = await truth(sessionId, level);
         const out: Array<Record<string, Json>> = [];
         for (let i = served.body.nextIndex as number; i < 3; i++) {
             const q = must(real[i]);
+            const timeMs = fixedTimeMs ?? humanTime(level, i);
             const res = await answer(token, sessionId, { level, index: i, questionHash: q.hash, chosen: wrong.includes(i) ? wrongOf(q) : q.answer, timeMs });
             expect(res.status).toBe(200);
             out.push(res.body);
@@ -130,7 +143,7 @@ describe.runIf(dbReady)('Sessions de jeu persistées + anti-triche', () => {
         }
         expect(last.finished).toBe(true);
         expect(last.nextLevel).toBeNull();
-        const records = Array.from({ length: 45 }, (_, i) => ({ level: Math.floor(i / 3) + 1, questionIndex: i % 3, correct: true, timeMs: 1500 }));
+        const records = Array.from({ length: 45 }, (_, i) => ({ level: Math.floor(i / 3) + 1, questionIndex: i % 3, correct: true, timeMs: humanTime(Math.floor(i / 3) + 1, i % 3) }));
         const expected = scoreArcadeRun(records);
         // Plus de questions une fois les 15 niveaux réussis : il reste à valider.
         const more = await call(u.token, 'GET', `/api/sessions/${id}/questions`);

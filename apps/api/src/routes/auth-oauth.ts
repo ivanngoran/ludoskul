@@ -1,28 +1,25 @@
 import type { FastifyInstance } from 'fastify';
-import { oauthLinkSchema, oauthProviderSchema } from '@ludoskul/shared';
+import { oauthLinkSchema, oauthProviderSchema, oauthStateSchema } from '@ludoskul/shared';
 import { z } from 'zod';
 import { getPrisma } from '../modules/auth/db.js';
 import { errorBody, normalizeEmail } from '../modules/auth/crypto.js';
-import { sendFailure, failure } from '../modules/auth/otp.js';
+import { sendFailure } from '../modules/auth/otp.js';
 import { issueSession, requireUserId } from '../modules/auth/session.js';
 import { authSchemas } from './auth-schemas.js';
 import { findUserByEmail } from '../modules/auth/users.js';
-import {
-    consumeOAuthState,
-    createOAuthIntent,
-    exchangeCode,
-    findOrCreateOAuthUser,
-    type OAuthProvider,
-} from '../modules/oauth/provider.js';
+import { createOAuthIntent, findOrCreateOAuthUser, oauthConfigured, verifyOAuthProof, type OAuthProvider } from '../modules/oauth/provider.js';
 
 /**
- * BE-2.3 OAuth Google + Apple URL/callback/link (08b-§4).
- * - GET url : PKCE S256 + state/nonce 10 min.
- * - GET callback : échange + vérif, email_verified exigé, fusion si email vérifié.
- * - POST link (Bearer) : ALREADY_LINKED / EMAIL_CONFLICT + suggestedAction.
+ * BE-2.3 OAuth Google + Apple URL/callback/link (08b-§4, revue M2).
+ * - GET url : PKCE S256 + state/nonce 10 min + cookie signé liant le state au navigateur.
+ * - GET callback : state + cookie exigés, échange + vérif id_token, email_verified exigé, fusion si email vérifié.
+ * - POST link (Bearer, {code, state}) : ALREADY_LINKED / EMAIL_CONFLICT + suggestedAction.
+ * - Fournisseur non configuré → 503 OAUTH_PROVIDER_NOT_CONFIGURED (le front masque le bouton via /api/config/flags).
  */
 
-const callbackQuerySchema = z.object({ code: z.string().min(1), state: z.string().min(1) });
+const callbackQuerySchema = z.object({ code: z.string().min(1).max(2048), state: oauthStateSchema });
+
+const NOT_CONFIGURED = { status: 503, code: 'OAUTH_PROVIDER_NOT_CONFIGURED', message: 'Ce moyen de connexion n’est pas disponible pour le moment.' };
 
 export async function oauthRoutes(app: FastifyInstance): Promise<void> {
     app.get('/api/auth/oauth/:provider/url', { schema: authSchemas.oauthUrl }, async (req, reply) => {
@@ -30,7 +27,8 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
         if (!parsed.success) {
             return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Provider inconnu'));
         }
-        const { url, state } = await createOAuthIntent(parsed.data);
+        if (!oauthConfigured(parsed.data)) return sendFailure(reply, NOT_CONFIGURED);
+        const { url, state } = await createOAuthIntent(parsed.data, reply);
         return { url, state };
     });
 
@@ -41,15 +39,8 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
             return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Callback OAuth invalide'));
         }
         const provider: OAuthProvider = providerParsed.data;
-        const { code, state } = queryParsed.data;
-        const intent = await consumeOAuthState(provider, state);
-        if (!intent) {
-            return reply.status(400).send(errorBody('VALIDATION_ERROR', 'Session OAuth expirée. Recommence.'));
-        }
-        const profile = await exchangeCode(provider, code, intent.verifier);
-        if (!profile) {
-            return sendFailure(reply, failure(502, 'PROVIDER_ERROR', 'Échec de vérification. Réessaie.'));
-        }
+        const profile = await verifyOAuthProof(req, reply, provider, queryParsed.data.code, queryParsed.data.state);
+        if ('status' in profile) return sendFailure(reply, profile);
         if (!profile.emailVerified) {
             return reply.status(422).send(errorBody('EMAIL_INVALID', 'Email non vérifié chez le provider'));
         }
@@ -74,10 +65,8 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
         }
         const provider: OAuthProvider = providerParsed.data;
         const prisma = getPrisma();
-        const profile = await exchangeCode(provider, bodyParsed.data.code, 'link');
-        if (!profile) {
-            return sendFailure(reply, failure(502, 'PROVIDER_ERROR', 'Échec de vérification. Réessaie.'));
-        }
+        const profile = await verifyOAuthProof(req, reply, provider, bodyParsed.data.code, bodyParsed.data.state);
+        if ('status' in profile) return sendFailure(reply, profile);
         if (!profile.emailVerified) {
             return reply.status(422).send(errorBody('EMAIL_INVALID', 'Email non vérifié chez le provider'));
         }
@@ -100,7 +89,7 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
                 .status(409)
                 .send(errorBody('EMAIL_CONFLICT', 'Ce compte appartient à un autre utilisateur', { suggestedAction: 'use_other_account' }));
         }
-        const emailOwner = await findUserByEmail(normalizeEmail(profile.email));
+        const emailOwner = profile.isRelay ? null : await findUserByEmail(normalizeEmail(profile.email));
         if (emailOwner && emailOwner.id !== userId) {
             return reply
                 .status(409)
@@ -111,7 +100,8 @@ export async function oauthRoutes(app: FastifyInstance): Promise<void> {
                 userId,
                 provider,
                 providerSub: profile.sub,
-                emailLower: profile.isRelay ? null : normalizeEmail(profile.email),
+                // L'email est déjà porté par l'identité email du même compte : pas de doublon (unique emailLower).
+                emailLower: profile.isRelay || emailOwner ? null : normalizeEmail(profile.email),
                 emailVerifiedAt: new Date(),
             },
         });

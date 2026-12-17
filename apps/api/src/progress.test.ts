@@ -199,4 +199,19 @@ describe.runIf(dbReady)('Progression, défi du jour, sync, fusion', () => {
         const merged = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
         expect(merged).toMatchObject({ xp: 400, level: 3 });
     });
+
+    it('revue sécurité : compteurs helpOpens/ttsPlays plafonnés par sync (20) et par jour (50) — badges non « farmables »', async () => {
+        const me = await user();
+        const at = new Date().toISOString();
+        const first = await sync(me.token, { version: 'ludo:v1', at, counters: { helpOpens: 1_000_000, ttsPlays: 1_000_000 } });
+        expect(first.status).toBe(200);
+        expect(first.body.merged.counters).toEqual({ helpOpens: 20, ttsPlays: 20 });
+        let last = first;
+        for (let i = 0; i < 4; i++) last = await sync(me.token, { version: 'ludo:v1', at, counters: { helpOpens: 1_000_000, ttsPlays: 1_000_000 } });
+        expect(last.body.merged.counters).toEqual({ helpOpens: 50, ttsPlays: 50 });
+        // Jour suivant (simulé) : le quota repart.
+        await prisma.user.update({ where: { id: me.id }, data: { countersDay: '2000-01-01' } });
+        const nextDay = await sync(me.token, { version: 'ludo:v1', at, counters: { helpOpens: 1_000_000 } });
+        expect(nextDay.body.merged.counters).toMatchObject({ helpOpens: 70 });
+    });
 });

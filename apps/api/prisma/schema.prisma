@@ -52,11 +52,19 @@ model User {
   isChild          Boolean         @default(false)
   parentId         String?
   // 08-§1 : défaut false si isChild (forcé à l'insertion par trigger SQL, migration be3_game).
-  rankingPublic    Boolean         @default(true)
+  // Revue sécurité E5 : false par défaut pour tous ; true seulement après attestation 15+ (ageConfirmedAt).
+  rankingPublic    Boolean         @default(false)
+  // Attestation serveur « 15 ans ou plus » + version des CGU acceptées (10-§2, 20-§1).
+  ageConfirmedAt   DateTime?
+  termsVersion     String?
   guest            Boolean         @default(false)
   // Compteurs fun (badges CURIOUS/LISTENER) fusionnés par PUT /api/progress/sync (max).
   helpOpens        Int             @default(0)
   ttsPlays         Int             @default(0)
+  // Revue sécurité : plafond journalier des compteurs synchronisés (jour UTC AAAA-MM-JJ + quantités du jour).
+  countersDay      String?
+  helpOpensDay     Int             @default(0)
+  ttsPlaysDay      Int             @default(0)
   prefsUpdatedAt   DateTime?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -102,6 +110,8 @@ model OtpChallenge {
   targetEncrypted   String?
   codeHash          String
   tokenHash         String?   @unique
+  // Inscription par mot de passe en attente de vérification de l'email (revue E1) : chiffré AES-GCM.
+  payloadEncrypted  String?
   expiresAt         DateTime
   attempts          Int       @default(0)
   resendAvailableAt DateTime

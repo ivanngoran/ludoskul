@@ -26,6 +26,10 @@ function round1(n: number): number {
     return Math.round(n * 10) / 10;
 }
 
+/** Plafonds des compteurs fun synchronisés (revue sécurité) : largement au-dessus d'un usage normal. */
+export const COUNTER_MAX_PER_SYNC = 20;
+export const COUNTER_MAX_PER_DAY = 50;
+
 export async function progressRoutes(app: FastifyInstance, deps: GameDeps): Promise<void> {
     const { prisma } = deps;
     const perUser = userRateLimit(30, '1 minute');
@@ -217,7 +221,10 @@ export async function progressRoutes(app: FastifyInstance, deps: GameDeps): Prom
                     update: { trainingQuestions: tq, trainingAccuracy: accuracy, trainingLevelsPracticed: levels, lastTrainingAt },
                 });
             }
-            const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { theme: true, accessibility: true, prefsUpdatedAt: true, helpOpens: true, ttsPlays: true } });
+            const user = await tx.user.findUniqueOrThrow({
+                where: { id: userId },
+                select: { theme: true, accessibility: true, prefsUpdatedAt: true, helpOpens: true, ttsPlays: true, countersDay: true, helpOpensDay: true, ttsPlaysDay: true },
+            });
             if (payload.clientPrefs) {
                 const at = new Date(payload.clientPrefs.updatedAt);
                 if (!user.prefsUpdatedAt || (at > user.prefsUpdatedAt && at <= new Date(Date.now() + 60_000))) {
@@ -236,10 +243,25 @@ export async function progressRoutes(app: FastifyInstance, deps: GameDeps): Prom
                 }
             }
             if (payload.counters) {
-                const helpOpens = Math.max(user.helpOpens, payload.counters.helpOpens ?? 0);
-                const ttsPlays = Math.max(user.ttsPlays, payload.counters.ttsPlays ?? 0);
-                if (helpOpens !== user.helpOpens || ttsPlays !== user.ttsPlays) {
-                    await tx.user.update({ where: { id: userId }, data: { helpOpens, ttsPlays } });
+                // Revue sécurité : valeurs client jamais reprises telles quelles (badges CURIOUS/LISTENER) —
+                // progression plafonnée par synchronisation et par jour UTC.
+                const day = new Date().toISOString().slice(0, 10);
+                const sameDay = user.countersDay === day;
+                const grant = (server: number, client: number | undefined, usedToday: number): number =>
+                    Math.max(0, Math.min(Math.max(0, (client ?? 0) - server), COUNTER_MAX_PER_SYNC, COUNTER_MAX_PER_DAY - usedToday));
+                const helpGain = grant(user.helpOpens, payload.counters.helpOpens, sameDay ? user.helpOpensDay : 0);
+                const ttsGain = grant(user.ttsPlays, payload.counters.ttsPlays, sameDay ? user.ttsPlaysDay : 0);
+                if (helpGain > 0 || ttsGain > 0) {
+                    await tx.user.update({
+                        where: { id: userId },
+                        data: {
+                            helpOpens: user.helpOpens + helpGain,
+                            ttsPlays: user.ttsPlays + ttsGain,
+                            countersDay: day,
+                            helpOpensDay: (sameDay ? user.helpOpensDay : 0) + helpGain,
+                            ttsPlaysDay: (sameDay ? user.ttsPlaysDay : 0) + ttsGain,
+                        },
+                    });
                     conflicts.push({ scope: 'counters', resolution: 'merge' });
                 }
             }

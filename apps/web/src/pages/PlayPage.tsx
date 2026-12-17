@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ALL_CODES, hasLocalGenerator, MAX_LEVEL, type ExerciseCode, type SessionMode } from '@ludoskul/shared/catalog';
 import { Mascot } from '../components/Mascot.js';
 import { LocalBackend, ServerBackend, type GameBackend } from '../game/backend.js';

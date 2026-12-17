@@ -1,7 +1,6 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { ExerciseCode } from '@ludoskul/shared';
-import { config } from '../../config.js';
+import { cursorKey, openOpaque, sealOpaque } from '../auth/crypto.js';
 import type { RedisHandle } from '../redis.js';
 import type { Tx } from '../game/xp.js';
 
@@ -89,7 +88,7 @@ export function assignRanks<T extends RankKey>(sorted: readonly T[], start: { in
     return out;
 }
 
-// ------------------------------------------------------------ Curseur signé (stable, non falsifiable)
+// ------------------------------------------------------------ Curseur opaque (chiffré, non falsifiable)
 
 interface CursorPayload {
     s: number;
@@ -101,23 +100,22 @@ interface CursorPayload {
     i: number;
 }
 
-function cursorMac(body: string): string {
-    return createHmac('sha256', `ranking-cursor:${config.jwtSecret}`).update(body).digest('base64url').slice(0, 22);
-}
-
+/**
+ * Revue M4 : le curseur n'expose plus l'identifiant interne (`userId`, départage du tri 09-§2).
+ * Il est chiffré (AES-256-GCM, sous-clé HKDF dédiée « ranking-cursor ») : opaque pour le client,
+ * et toute altération est rejetée par l'authentification GCM.
+ */
 export function encodeCursor(row: RankKey & { rank: number }, index: number): string {
     const payload: CursorPayload = { s: row.score, a: row.accuracy, t: row.timeSpent, f: row.finishedAt.getTime(), u: row.userId, r: row.rank, i: index };
-    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    return `${body}.${cursorMac(body)}`;
+    return sealOpaque(cursorKey(), JSON.stringify(payload));
 }
 
 export function decodeCursor(cursor: string): (RankKey & { rank: number; index: number }) | null {
-    const [body, mac] = cursor.split('.');
-    if (!body || !mac) return null;
-    const expected = cursorMac(body);
-    if (mac.length !== expected.length || !timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+    if (cursor.length > 512) return null;
+    const plain = openOpaque(cursorKey(), cursor);
+    if (!plain) return null;
     try {
-        const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as CursorPayload;
+        const p = JSON.parse(plain) as CursorPayload;
         if (typeof p.s !== 'number' || typeof p.u !== 'string' || typeof p.i !== 'number') return null;
         return { score: p.s, accuracy: p.a, timeSpent: p.t, finishedAt: new Date(p.f), userId: p.u, rank: p.r, index: p.i };
     } catch {

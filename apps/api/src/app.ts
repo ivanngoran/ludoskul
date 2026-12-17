@@ -6,7 +6,10 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { randomUUID } from 'node:crypto';
-import { config, assertProdConfig, cspDirectives, rateLimits } from './config.js';
+import { config, assertProdConfig, cspDirectives, parseTrustProxy, rateLimits } from './config.js';
+import { deriveKey } from './modules/auth/crypto.js';
+import { isProduction } from './modules/env.js';
+import { createLimiter } from './modules/limits.js';
 import { healthRoutes } from './routes/health.js';
 import { exerciseRoutes } from './routes/exercises.js';
 import { sessionRoutes } from './routes/sessions.js';
@@ -31,6 +34,7 @@ import { mergeRoutes } from './routes/auth-merge.js';
 /** En-tête anti-CSRF exigé sur les routes authentifiées par cookie. */
 export const CSRF_HEADER = 'x-ludoskul-csrf';
 const COOKIE_ROUTES = new Set(['/api/auth/refresh', '/api/auth/logout']);
+const REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
 
 export async function buildApp(): Promise<FastifyInstance> {
     // Fail-fast prod (10-§2, 19-§2) : CORS/JWT requis avant tout plugin.
@@ -46,8 +50,15 @@ export async function buildApp(): Promise<FastifyInstance> {
                 },
             },
         },
-        requestIdHeader: 'x-request-id',
-        genReqId: () => randomUUID(),
+        // x-request-id client accepté seulement s'il est court et sans caractère spécial (injection de logs).
+        requestIdHeader: false,
+        genReqId: (req) => {
+            const h = req.headers['x-request-id'];
+            return typeof h === 'string' && REQUEST_ID_RE.test(h) ? h : randomUUID();
+        },
+        // Derrière un proxy/CDN : `TRUST_PROXY` (nombre de sauts ou IP/CIDR) pour que req.ip soit l'IP réelle.
+        // Défaut false : sinon un client pourrait choisir son IP via X-Forwarded-For et contourner les limites.
+        trustProxy: parseTrustProxy(),
         // Validation stricte (10-§2) : un champ inconnu est REFUSÉ (400) au lieu d'être retiré en silence.
         ajv: { customOptions: { removeAdditional: false } },
         bodyLimit: 64 * 1024,
@@ -94,9 +105,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     // CSRF (10-§2) : toute route authentifiée par le cookie refresh exige l'en-tête `X-Ludoskul-CSRF: 1`
     // (un formulaire cross-site ne peut pas l'envoyer ; un fetch cross-origin déclenche un preflight refusé).
+    // Comparaison sur la route RÉSOLUE (`routeOptions.url`) et non l'URL brute : `/api/auth/%72efresh`
+    // atteint la même route et ne doit pas échapper au contrôle.
     app.addHook('onRequest', async (req, reply) => {
-        const path = req.url.split('?')[0];
-        if (req.method === 'POST' && COOKIE_ROUTES.has(path) && req.headers[CSRF_HEADER] !== '1') {
+        const route = req.routeOptions.url ?? req.url.split('?')[0];
+        if (req.method === 'POST' && COOKIE_ROUTES.has(route) && req.headers[CSRF_HEADER] !== '1') {
             return reply.status(403).send({ error: { code: 'CSRF_REQUIRED', message: 'Requête refusée : en-tête de sécurité manquant.' } });
         }
         return undefined;
@@ -120,7 +133,8 @@ export async function buildApp(): Promise<FastifyInstance> {
             return err;
         },
     });
-    await app.register(cookie);
+    // Cookies signés (state OAuth, revue M2) : sous-clé HKDF dédiée, distincte de la clé JWT.
+    await app.register(cookie, { secret: deriveKey(config.jwtSecret || 'ludoskul-dev-only', 'cookie-sign').toString('hex') });
     // Traçabilité sans PII : expose l'id requête en réponse (corrélé aux logs JSON).
     app.addHook('onSend', async (req, reply) => {
         reply.header('x-request-id', req.id);
@@ -128,11 +142,16 @@ export async function buildApp(): Promise<FastifyInstance> {
     await app.register(swagger, {
         openapi: { info: { title: 'Ludoskul API', version: '0.1.0' }, paths: {} },
     });
-    await app.register(swaggerUi, { routePrefix: '/api/docs' });
+    // Swagger UI : jamais en production (surface d'attaque, inventaire des routes). La spec reste générée pour openapi.json.
+    if (!isProduction()) {
+        await app.register(swaggerUi, { routePrefix: '/api/docs' });
+    }
     // Dépendances jeu/classement : une instance Redis + socket.io par application, fermées à l'arrêt.
     const prisma = getPrisma();
     const redis = createRedisHandle();
     const deps: GameDeps = { prisma, redis, broadcaster: null };
+    // Limites anti-abus par IP/cible (revue E2/E6/M7) : Redis partagé, repli mémoire.
+    app.decorate('limiter', createLimiter(redis));
     deps.broadcaster = attachRankingSocket(app, { prisma, redis }, config.corsOrigins);
     app.addHook('preClose', async () => {
         await deps.broadcaster?.close();

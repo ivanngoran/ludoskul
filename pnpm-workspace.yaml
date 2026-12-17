@@ -6,3 +6,12 @@ onlyBuiltDependencies:
   - "@prisma/engines"
   - esbuild
   - prisma
+# Revue sécurité E7 : versions corrigées imposées pour les dépendances transitives (pnpm audit --prod).
+overrides:
+  engine.io: ">=6.6.13"
+  ws: ">=8.23.0"
+  fast-uri: ">=4.2.3"
+  semver@>=7.0.0 <7.8.6: ">=7.8.6"
+  ip-address: ">=10.7.4"
+  glob@>=9.0.0 <14.0.6: ">=14.0.6"
+  minimatch@>=7.0.0 <11.0.8: ">=11.0.8"

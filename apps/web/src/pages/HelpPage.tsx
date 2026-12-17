@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Mascot } from '../components/Mascot.js';
 
 const FAQ: Array<[string, string]> = [

@@ -71,6 +71,20 @@ describe('redirections sûres', () => {
         expect(safeNext('https://evil.example')).toBe('/play');
         expect(safeNext('/\\evil.example')).toBe('/play');
         expect(safeNext(null)).toBe('/play');
+        // Revue M1 : caractères de contrôle supprimés par le parseur d'URL (« /\t/evil » devient « //evil »).
+        expect(safeNext('/\t/evil.example')).toBe('/play');
+        expect(safeNext('/\n/evil.example')).toBe('/play');
+        expect(safeNext('/\r\n/evil.example')).toBe('/play');
+        expect(safeNext('/\u0000/evil.example')).toBe('/play');
+        expect(safeNext('/x\\..\\..\\evil')).toBe('/play');
+        expect(safeNext('javascript:alert(1)')).toBe('/play');
+        expect(safeNext(' /play')).toBe('/play');
+        expect(safeNext('/ranking?x=1#top')).toBe('/ranking?x=1#top');
+        expect(safeNext('/%2F%2Fevil.example')).toBe('/%2F%2Fevil.example');
+        for (const evil of ['/\t/evil.example', '/\\evil.example', '//evil.example', 'https://evil.example']) {
+            const out = safeNext(evil, '/play', 'https://ludoskul.example');
+            expect(new URL(out, 'https://ludoskul.example').origin).toBe('https://ludoskul.example');
+        }
     });
     it('URL OAuth : https uniquement (pas de javascript:)', () => {
         expect(isSafeExternalUrl('https://accounts.google.com/o/oauth2?x=1')).toBe(true);

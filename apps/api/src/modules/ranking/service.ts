@@ -99,19 +99,7 @@ export async function listRanking(
     const last = ranked.at(-1);
     const nextCursor = hasMore && last ? encodeCursor(last, (after ? after.index + 1 : 0) + ranked.length - 1) : null;
 
-    let me: RankingPage['me'] = null;
-    if (meId) {
-        const mine = await myRank(deps.prisma, scope, meId);
-        if (mine) {
-            let delta: number | null = null;
-            if (scope.period === 'week' && scope.weekStart) {
-                const prevScope: PeriodScope = { ...scope, weekStart: new Date(scope.weekStart.getTime() - 7 * 24 * 3600 * 1000) };
-                const prev = await myRank(deps.prisma, prevScope, meId);
-                delta = prev ? prev.rank - mine.rank : null;
-            }
-            me = { ...mine, delta };
-        }
-    }
+    const me = meId ? await myRankWithDelta(deps.prisma, scope, meId) : null;
     return {
         exerciseCode: input.code,
         period: scope.period,
@@ -120,6 +108,19 @@ export async function listRanking(
         nextCursor,
         me,
     };
+}
+
+/** Mon rang sur la période + évolution vs la semaine précédente (null si je n'ai pas joué). */
+export async function myRankWithDelta(prisma: PrismaClient, scope: PeriodScope, meId: string): Promise<RankingPage['me']> {
+    const mine = await myRank(prisma, scope, meId);
+    if (!mine) return null;
+    let delta: number | null = null;
+    if (scope.period === 'week' && scope.weekStart) {
+        const prevScope: PeriodScope = { ...scope, weekStart: new Date(scope.weekStart.getTime() - 7 * 24 * 3600 * 1000) };
+        const prev = await myRank(prisma, prevScope, meId);
+        delta = prev ? prev.rank - mine.rank : null;
+    }
+    return { ...mine, delta };
 }
 
 /** « Moi ± 3 » : 3 entrées publiques au-dessus, moi (même privé), 3 en dessous. */

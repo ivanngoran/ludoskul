@@ -68,7 +68,7 @@ export function isPseudo(v: string): boolean {
     return /^[A-Za-z0-9_-]{3,16}$/.test(v.trim());
 }
 
-/** Mot de passe parent ≥ 8 caractères dont 1 chiffre (08b-§1). */
+/** Mot de passe parent ≥ 8 caractères avec au moins 1 chiffre et 1 autre caractère (08b-§1 ; le serveur refuse aussi les mots de passe courants). */
 export function isStrongPassword(v: string): boolean {
-    return v.length >= 8 && /\d/.test(v);
+    return v.length >= 8 && v.length <= 128 && /\d/.test(v) && /\D/.test(v) && new Set(v).size >= 4;
 }

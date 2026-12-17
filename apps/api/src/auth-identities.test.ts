@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { buildApp } from './app.js';
+import { pseudoTail, registerVerified } from './test/helpers.js';
 import { registerMockCode } from './modules/oauth/provider.js';
 
 /** BE-2.6 Identities link/unlink + garde dernier moyen (08b-§4). */
@@ -45,8 +46,8 @@ describe.runIf(dbReady)('BE-2.6 Identities + garde dernier moyen', () => {
     async function registerUser() {
         const email = `${uniq('idn')}` + '@example.fr';
         emails.push(email);
-        const pseudo = `Idn_${Date.now().toString(36).slice(-6)}`;
-        const reg = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email, pseudo, password: 'secret12' } });
+        const pseudo = `Idn_${pseudoTail(6)}`;
+        const reg = await registerVerified(app, { email, pseudo, password: 'secret12' });
         expect(reg.statusCode).toBe(201);
         return { id: reg.json().user.id as string, token: reg.json().accessToken as string, email };
     }

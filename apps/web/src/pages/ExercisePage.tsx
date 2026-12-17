@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
 import { exerciseMeta, hasLocalGenerator, MAX_LEVEL, type ExerciseCode } from '@ludoskul/shared/catalog';

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export * from './auth.js';
 export * from './game.js';
+export * from './pseudo.js';
 
 export const cuidSchema = z.string().min(1).max(64);
 

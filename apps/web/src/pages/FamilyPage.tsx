@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
+import { PSEUDO_NOT_ALLOWED_MESSAGE, moderatePseudo } from '@ludoskul/shared';
 import { Mascot } from '../components/Mascot.js';
 import { Modal } from '../components/Modal.js';
 import { QrCode } from '../components/QrCode.js';
@@ -179,6 +180,7 @@ export default function FamilyPage() {
                     onSubmit={(e: FormEvent) => {
                         e.preventDefault();
                         setError(null);
+                        if (moderatePseudo(pseudo.trim())) return setError(PSEUDO_NOT_ALLOWED_MESSAGE);
                         if (!isPseudo(pseudo)) return setError('Le pseudo doit faire de 3 à 16 caractères : lettres sans accent, chiffres, _ ou -.');
                         if (!year || year < thisYear - 18 || year > thisYear - 3) return setError('Indique une année de naissance plausible.');
                         if (!consent) return setError('Ton accord de parent est nécessaire pour créer le profil.');

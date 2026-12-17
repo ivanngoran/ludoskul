@@ -1,4 +1,4 @@
-import { NavLink, Link, Outlet } from 'react-router-dom';
+import { NavLink, Link, Outlet } from 'react-router';
 import { useAuth } from '../stores/authStore.js';
 import { useNetStore } from '../stores/netStore.js';
 import { avatarEmoji } from '../data/avatars.js';

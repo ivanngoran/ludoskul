@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, THEMES, themes, type ThemeName } from '@ludoskul/ui';
 import { Modal } from '../components/Modal.js';
 import { OtpInput } from '../components/OtpInput.js';
 import { errorMessage } from '../lib/api/client.js';
-import { endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
+import { attestation, endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
 import { formatDate } from '../lib/format.js';
 import { startOAuth } from '../lib/oauth.js';
 import { sounds } from '../lib/sound.js';
@@ -49,6 +49,47 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
             <input type="checkbox" role="switch" className="h-7 w-7" checked={checked} onChange={(e) => onChange(e.target.checked)} />
             <span className="font-bold">{label}</span>
         </label>
+    );
+}
+
+/**
+ * Classement public (revue E5) : réservé aux comptes 15+ qui l'attestent ; jamais pour un invité
+ * ni un profil enfant (choix du parent dans l'espace Famille).
+ */
+function RankingSection() {
+    const user = useAuth((s) => s.user);
+    const [busy, setBusy] = useState(false);
+    if (!user || user.guest || user.isChild) return null;
+    const on = Boolean(user.rankingPublic);
+    const set = async (next: boolean) => {
+        setBusy(true);
+        try {
+            const res = await endpoints.patchMe(next ? { ...attestation(true), rankingPublic: true } : { rankingPublic: false });
+            useAuth.setState({ user: { ...user, rankingPublic: res.rankingPublic ?? next } });
+            toast(next ? 'Ton pseudo apparaît dans le classement public.' : 'Ton pseudo est caché du classement public.', 'success');
+        } catch (e) {
+            toast(errorMessage(e), 'error');
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <Section id="s-ranking" title="Classement public">
+            <p>Ton rang est toujours calculé pour toi. Ici, tu choisis si ton pseudo est visible par les autres joueurs.</p>
+            <label className="flex min-h-[56px] items-start gap-3 text-lg">
+                <input type="checkbox" role="switch" className="mt-1 h-7 w-7" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
+                <span>
+                    <strong>Afficher mon pseudo</strong>
+                    <span className="block text-base">
+                        En l’activant, je confirme avoir <strong>15 ans ou plus</strong> et accepter les{' '}
+                        <Link to="/legal/cgu" className="underline">
+                            conditions d’utilisation
+                        </Link>
+                        .
+                    </span>
+                </span>
+            </label>
+        </Section>
     );
 }
 
@@ -250,6 +291,8 @@ export default function SettingsPage() {
                     }}
                 />
             </Section>
+
+            <RankingSection />
 
             {user && !user.guest ? (
                 <Section id="s-login" title="Moyens de connexion">

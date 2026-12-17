@@ -3,7 +3,7 @@ import { Server, type Namespace } from 'socket.io';
 import { rankingSubscribeSchema, type ExerciseCode } from '@ludoskul/shared';
 import { verifyAccessToken } from '../auth/crypto.js';
 import { exerciseIdOf } from '../game/catalog.js';
-import { listRanking, resolveScope, type RankingDeps } from './service.js';
+import { listRanking, myRankWithDelta, resolveScope, type RankingDeps, type RankingPage } from './service.js';
 
 /**
  * Temps réel classement (08-§6, BE-5.3) : namespace `/ranking`, auth par accessToken
@@ -21,12 +21,39 @@ export interface RankingBroadcaster {
 
 export const THROTTLE_MS = 1000;
 const CELEBRATE_COOLDOWN_MS = 60_000;
+/** Revue M3 : anti-abus du temps réel. */
+export const SUBSCRIBE_INTERVAL_MS = 1000;
+export const MAX_ROOMS_PER_SOCKET = 3;
+export const MAX_SOCKETS_PER_USER = 5;
+/** Top 100 anonyme mis en cache 5 s (10-§4 : « Redis cache Top 100 5s ») : un abonnement ne déclenche plus de requête SQL. */
+export const TOP_CACHE_MS = 5000;
 
-async function topPayload(deps: RankingDeps, code: ExerciseCode, meId: string | null): Promise<unknown> {
+interface TopPayload {
+    exerciseCode: ExerciseCode;
+    top: RankingPage['entries'];
+    me: RankingPage['me'];
+    at: string;
+}
+
+async function computeTop(deps: RankingDeps, code: ExerciseCode): Promise<TopPayload> {
     const exerciseId = await exerciseIdOf(code);
     if (!exerciseId) return { exerciseCode: code, top: [], me: null, at: new Date().toISOString() };
-    const page = await listRanking(deps, { code, exerciseId, scope: resolveScope(exerciseId, 'week', undefined), limit: 100, meId });
-    return { exerciseCode: code, top: page.entries, me: page.me, at: new Date().toISOString() };
+    const page = await listRanking(deps, { code, exerciseId, scope: resolveScope(exerciseId, 'week', undefined), limit: 100, meId: null });
+    return { exerciseCode: code, top: page.entries, me: null, at: new Date().toISOString() };
+}
+
+/**
+ * Vue personnelle à l'abonnement (contrat inchangé : `me` + `isMe`) : Top partagé en cache +
+ * 2-3 requêtes indexées pour MON rang (au lieu d'un Top complet recalculé par abonné).
+ */
+async function personalize(deps: RankingDeps, code: ExerciseCode, userId: string, top: TopPayload): Promise<TopPayload> {
+    const exerciseId = await exerciseIdOf(code);
+    if (!exerciseId) return top;
+    const [me, self] = await Promise.all([
+        myRankWithDelta(deps.prisma, resolveScope(exerciseId, 'week', undefined), userId),
+        deps.prisma.user.findUnique({ where: { id: userId }, select: { pseudo: true } }),
+    ]);
+    return { ...top, top: top.top.map((e) => ({ ...e, isMe: self !== null && e.pseudo === self.pseudo })), me };
 }
 
 export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, corsOrigins: string[]): RankingBroadcaster {
@@ -37,6 +64,18 @@ export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, cor
         maxHttpBufferSize: 4096,
     });
     const nsp: Namespace = io.of('/ranking');
+    const socketsPerUser = new Map<string, number>();
+    const topCache = new Map<string, { at: number; payload: Promise<TopPayload> }>();
+
+    /** Top anonyme (me: null) en cache 5 s ; `fresh` force le recalcul (diffusion après un nouveau score). */
+    function topPayload(code: ExerciseCode, fresh = false): Promise<TopPayload> {
+        const hit = topCache.get(code);
+        if (!fresh && hit && Date.now() - hit.at < TOP_CACHE_MS) return hit.payload;
+        const payload = computeTop(deps, code);
+        topCache.set(code, { at: Date.now(), payload });
+        payload.catch(() => topCache.delete(code));
+        return payload;
+    }
 
     nsp.use((socket, next) => {
         const token = (socket.handshake.auth as { token?: unknown } | undefined)?.token;
@@ -50,6 +89,10 @@ export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, cor
                     next(new Error('UNAUTHORIZED'));
                     return;
                 }
+                if ((socketsPerUser.get(userId) ?? 0) >= MAX_SOCKETS_PER_USER) {
+                    next(new Error('TOO_MANY_CONNECTIONS'));
+                    return;
+                }
                 (socket.data as { userId?: string }).userId = userId;
                 next();
             })
@@ -58,16 +101,36 @@ export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, cor
 
     nsp.on('connection', (socket) => {
         const userId = (socket.data as { userId: string }).userId;
+        socketsPerUser.set(userId, (socketsPerUser.get(userId) ?? 0) + 1);
+        socket.on('disconnect', () => {
+            const n = (socketsPerUser.get(userId) ?? 1) - 1;
+            if (n <= 0) socketsPerUser.delete(userId);
+            else socketsPerUser.set(userId, n);
+        });
         void socket.join(`user:${userId}`);
+        let lastSubscribeAt = 0;
         socket.on('ranking:subscribe', (raw: unknown) => {
+            const now = Date.now();
+            if (now - lastSubscribeAt < SUBSCRIBE_INTERVAL_MS) {
+                socket.emit('ranking:error', { code: 'RATE_LIMITED', message: 'Doucement ! Réessaie dans une seconde.' });
+                return;
+            }
+            lastSubscribeAt = now;
             const parsed = rankingSubscribeSchema.safeParse(raw);
             if (!parsed.success) {
                 socket.emit('ranking:error', { code: 'VALIDATION_ERROR', message: 'Exercice inconnu' });
                 return;
             }
             const code = parsed.data.exerciseCode;
-            void socket.join(`exercise:${code}`);
-            topPayload(deps, code, userId)
+            const room = `exercise:${code}`;
+            const exerciseRooms = [...socket.rooms].filter((r) => r.startsWith('exercise:'));
+            if (!socket.rooms.has(room) && exerciseRooms.length >= MAX_ROOMS_PER_SOCKET) {
+                socket.emit('ranking:error', { code: 'TOO_MANY_SUBSCRIPTIONS', message: 'Trop de classements suivis en même temps.' });
+                return;
+            }
+            void socket.join(room);
+            topPayload(code)
+                .then((top) => personalize(deps, code, userId, top))
                 .then((payload) => socket.emit('ranking:update', payload))
                 .catch(() => socket.emit('ranking:error', { code: 'INTERNAL', message: 'Classement indisponible, réessaie.' }));
         });
@@ -83,7 +146,7 @@ export function attachRankingSocket(app: FastifyInstance, deps: RankingDeps, cor
 
     function emitNow(code: ExerciseCode): void {
         lastEmit.set(code, Date.now());
-        topPayload(deps, code, null)
+        topPayload(code, true)
             .then((payload) => nsp.to(`exercise:${code}`).emit('ranking:update', payload))
             .catch(() => undefined);
     }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '../test/render.js';
 import { useNetStore } from '../stores/netStore.js';
@@ -33,7 +33,7 @@ function mount(mode: 'TRAINING' | 'ARCADE' = 'TRAINING') {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const r = render(
         <QueryClientProvider client={qc}>
-            <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <MemoryRouter>
                 <GameView store={store} onRestart={() => undefined} />
             </MemoryRouter>
         </QueryClientProvider>,
