@@ -24,10 +24,12 @@ function pluralItems(): Item[] {
         const band: Band = noun.lvl;
         const det = noun.g === 'm' ? 'un' : 'une';
         const explanation = noun.rule ? `${noun.rule} Des ${noun.p}.` : `Au pluriel, on ajoute souvent un s : des ${noun.p}.`;
+        // « une madame » ne se dit pas : on demande directement le pluriel.
+        const prompt = noun.s === 'madame' ? 'Quel est le pluriel de « madame » ?' : `Complète : ${det} ${noun.s}, des ___`;
         out.push({
             band,
             family: 'pluriel',
-            prompt: `Complète : ${det} ${noun.s}, des ___`,
+            prompt,
             answer: noun.p,
             distractors: pluralDistractors(noun),
             explanation,
@@ -167,6 +169,9 @@ const PREDICATES: readonly (readonly [string, string, string])[] = [
     ['grandir', 'vite.', 'pa'],
 ];
 
+/** Associations sujet + verbe absurdes (une maman chatte ne « grandit » plus) : écartées. */
+const ODD_PAIRS = new Set(['La maman des chatons|grandir']);
+
 /** « être contents » : seulement des sujets masculins ou mixtes au pluriel. */
 const CONTENTS = new Set(['Les enfants', 'Awa et Koffi', 'Les cousins de Moussa', 'Mon frère et moi', 'Les oiseaux']);
 
@@ -177,6 +182,7 @@ function agreementItems(): Item[] {
         for (const [inf, rest, kinds] of preds) {
             if (!kinds.includes(kind)) continue;
             if (inf === 'être' && !CONTENTS.has(subj)) continue;
+            if (ODD_PAIRS.has(`${subj}|${inf}`)) continue;
             const answer = conjugate(inf, 'present', person);
             const forms = [0, 1, 2, 3, 4, 5].map((p) => conjugate(inf, 'present', p));
             const irregular = ['être', 'avoir', 'partir', 'courir', 'dormir'].includes(inf);
@@ -196,6 +202,8 @@ function agreementItems(): Item[] {
 interface Adj {
     forms: readonly [string, string, string, string]; // ms, fs, mp, fp
     kinds: readonly string[];
+    /** Noms avec lesquels l’association n’a pas de sens (« un citron sucré », « une banane ronde »). */
+    not?: readonly string[];
 }
 
 const ADJS: readonly Adj[] = [
@@ -203,11 +211,11 @@ const ADJS: readonly Adj[] = [
     { forms: ['noir', 'noire', 'noirs', 'noires'], kinds: ['objet', 'animal'] },
     { forms: ['bleu', 'bleue', 'bleus', 'bleues'], kinds: ['objet'] },
     { forms: ['blanc', 'blanche', 'blancs', 'blanches'], kinds: ['objet', 'animal'] },
-    { forms: ['rond', 'ronde', 'ronds', 'rondes'], kinds: ['objet', 'fruit'] },
+    { forms: ['rond', 'ronde', 'ronds', 'rondes'], kinds: ['objet', 'fruit'], not: ['banane', 'chemise', 'robe', 'voiture', 'vélo', 'bateau'] },
     { forms: ['lourd', 'lourde', 'lourds', 'lourdes'], kinds: ['objet'] },
-    { forms: ['cassé', 'cassée', 'cassés', 'cassées'], kinds: ['objet'] },
+    { forms: ['cassé', 'cassée', 'cassés', 'cassées'], kinds: ['objet'], not: ['chemise', 'robe', 'chapeau', 'sac'] },
     { forms: ['mûr', 'mûre', 'mûrs', 'mûres'], kinds: ['fruit'] },
-    { forms: ['sucré', 'sucrée', 'sucrés', 'sucrées'], kinds: ['fruit'] },
+    { forms: ['sucré', 'sucrée', 'sucrés', 'sucrées'], kinds: ['fruit'], not: ['citron'] },
     { forms: ['content', 'contente', 'contents', 'contentes'], kinds: ['personne'] },
     { forms: ['fatigué', 'fatiguée', 'fatigués', 'fatiguées'], kinds: ['personne', 'animal'] },
     { forms: ['gentil', 'gentille', 'gentils', 'gentilles'], kinds: ['personne', 'animal'] },
@@ -243,7 +251,7 @@ function adjectiveItems(): Item[] {
     const out: Item[] = [];
     for (const [s, g, p, kind, band] of ADJ_NOUNS) {
         for (const adj of ADJS) {
-            if (!adj.kinds.includes(kind)) continue;
+            if (!adj.kinds.includes(kind) || adj.not?.includes(s)) continue;
             for (const plural of [false, true]) {
                 const idx = (plural ? 2 : 0) + (g === 'f' ? 1 : 0);
                 const answer = adj.forms[idx] as string;
@@ -347,11 +355,11 @@ const TOUT = rows(3, 'tout', [
 
 const NOMBRES = rows(4, 'nombres', [
     ['Comment écrit-on 80 en lettres ?', 'quatre-vingts', 'quatre-vingt|quatre-vingtes|quatres-vingts', 'Vingt prend un s quand il est multiplié et termine le nombre : quatre-vingts.'],
-    ['Comment écrit-on 83 en lettres ?', 'quatre-vingt-trois', 'quatre-vingts-trois|quatres-vingt-trois|quatre-vingt-trois-s', 'Vingt ne prend pas de s s’il est suivi d’un autre nombre : quatre-vingt-trois.'],
-    ['Comment écrit-on 90 en lettres ?', 'quatre-vingt-dix', 'quatre-vingts-dix|quatres-vingt-dix|quatre-vingt-dixs', 'Vingt est suivi de dix : pas de s → quatre-vingt-dix.'],
-    ['Comment écrit-on 21 en lettres ?', 'vingt et un', 'vingts et un|vingt et une-s|vint et un', 'On écrit vingt et un, sans s à vingt.'],
-    ['Comment écrit-on 1 000 en lettres ?', 'mille', 'milles|mile|mille-s', 'Mille est invariable : il ne prend jamais de s.'],
-    ['Comment écrit-on 3 000 en lettres ?', 'trois mille', 'trois milles|troi mille|trois-milles', 'Mille est invariable : trois mille.'],
+    ['Comment écrit-on 83 en lettres ?', 'quatre-vingt-trois', 'quatre-vingts-trois|quatres-vingt-trois|quatre vingt trois', 'Vingt ne prend pas de s s’il est suivi d’un autre nombre : quatre-vingt-trois.'],
+    ['Comment écrit-on 90 en lettres ?', 'quatre-vingt-dix', 'quatre-vingts-dix|quatres-vingt-dix|quatre vingt dix', 'Vingt est suivi de dix : pas de s → quatre-vingt-dix.'],
+    ['Comment écrit-on 21 en lettres ?', 'vingt et un', 'vingts et un|vint et un|vingt et uns', 'Pas de s à vingt : vingt et un (ou vingt-et-un, avec les traits d’union de la réforme de 1990).'],
+    ['Comment écrit-on 1 000 en lettres ?', 'mille', 'milles|mile|mill', 'Mille est invariable : il ne prend jamais de s.'],
+    ['Comment écrit-on 3 000 en lettres ?', 'trois mille', 'trois milles|troi mille|trois-milles', 'Mille est invariable : trois mille (ou trois-mille avec la réforme de 1990).'],
 ]);
 
 export const accordItems = lazy((): Item[] => [

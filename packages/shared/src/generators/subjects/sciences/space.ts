@@ -72,7 +72,7 @@ function planetItems(): Item[] {
             prompt: 'Laquelle de ces planètes est une planète rocheuse ?',
             answer: r,
             distractors: [...GIANTS],
-            explanation: `${cap(r)} est rocheuse, comme Mercure, Vénus, la Terre et Mars, les plus proches du Soleil.`,
+            explanation: 'Mercure, Vénus, la Terre et Mars sont les quatre planètes rocheuses, les plus proches du Soleil.',
         });
     }
     return out;
@@ -163,7 +163,7 @@ const BAND_2 = rows(2, 'systeme', [
 const BAND_3 = rows(3, 'astre', [
     ['Quelle est la planète la plus chaude du système solaire ?', 'Vénus', 'Mercure|Mars|la Terre', 'Vénus est plus chaude que Mercure : son épaisse atmosphère retient la chaleur.'],
     ['Quelle est la plus petite planète du système solaire ?', 'Mercure', 'Mars|Vénus|la Terre', 'Mercure est la plus petite des 8 planètes.'],
-    ['Depuis 2006, Pluton est classée comme…', 'une planète naine', 'une étoile|un satellite de la Terre|une comète', 'Pluton est trop petite pour être une planète à part entière.'],
+    ['Depuis 2006, Pluton est classée comme…', 'une planète naine', 'une étoile|un satellite de la Terre|une comète', 'Pluton n’a pas « fait le ménage » sur son orbite : beaucoup d’autres petits objets y tournent avec elle.'],
     ['Quelle planète possède la Grande Tache rouge, une énorme tempête ?', 'Jupiter', 'Mars|Saturne|Mercure', 'La Grande Tache rouge est une tempête plus large que la Terre.'],
     ['Quelle est la plus grande planète rocheuse ?', 'la Terre', 'Mars|Vénus|Mercure', 'Vénus est un peu plus petite que la Terre.'],
     ['Pourquoi y a-t-il des saisons ?', 'l’axe de la Terre est penché', 'la Terre s’approche puis s’éloigne beaucoup du Soleil|la Lune cache le Soleil|le Soleil s’éteint parfois', 'Selon la période, chaque moitié de la Terre reçoit les rayons plus ou moins droits.'],
