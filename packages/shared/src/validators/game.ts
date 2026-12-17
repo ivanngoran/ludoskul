@@ -384,7 +384,8 @@ const syncProgressItemV1 = z.strictObject({
 });
 
 const syncPrefsSchema = z.strictObject({
-    theme: z.enum(['default', 'nuit', 'doux', 'contraste']).optional(),
+    /** Nom de thème libre (thèmes du front `packages/ui`, comme `PATCH /api/auth/me`). */
+    theme: z.string().min(1).max(32).optional(),
     accessibility: z
         .strictObject({
             contrast: z.boolean().optional(),

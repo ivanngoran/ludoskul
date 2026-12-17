@@ -2275,16 +2275,16 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
-                        "gameOver": {
+                        "levelFailed": {
                           "type": "boolean"
                         },
-                        "finished": {
-                          "type": "boolean"
-                        },
-                        "xpGained": {
+                        "attempt": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "finished": {
+                          "type": "boolean"
                         },
                         "badges": {
                           "type": "array",
@@ -2309,9 +2309,9 @@
                         "levelCompleted",
                         "levelBonus",
                         "nextLevel",
-                        "gameOver",
+                        "levelFailed",
+                        "attempt",
                         "finished",
-                        "xpGained",
                         "badges"
                       ],
                       "additionalProperties": false
@@ -4499,12 +4499,8 @@
                         "properties": {
                           "theme": {
                             "type": "string",
-                            "enum": [
-                              "default",
-                              "nuit",
-                              "doux",
-                              "contraste"
-                            ]
+                            "minLength": 1,
+                            "maxLength": 32
                           },
                           "accessibility": {
                             "type": "object",
