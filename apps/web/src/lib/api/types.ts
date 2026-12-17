@@ -50,11 +50,14 @@ export interface SessionTokens {
     user: AuthUser;
     accessToken: string;
     refreshExpiresAt: string;
+    /** Inscription : l'adresse avait déjà un compte, on s'y est connecté (mot de passe inchangé). */
+    alreadyRegistered?: boolean;
 }
 
 export interface OtpSent {
     sent: boolean;
     channel?: string;
+    verify?: 'email';
     expiresIn: number;
     resendIn: number;
 }

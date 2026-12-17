@@ -2,16 +2,19 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
+import { AdultCheck } from '../components/AdultCheck.js';
 import { Mascot } from '../components/Mascot.js';
 import { OtpStep } from '../components/OtpStep.js';
 import { PhoneInput } from '../components/PhoneInput.js';
+import { PSEUDO_NOT_ALLOWED_MESSAGE, moderatePseudo } from '@ludoskul/shared';
 import { errorMessage } from '../lib/api/client.js';
-import { endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
-import type { ConfigFlags, OtpSent } from '../lib/api/types.js';
+import { attestation, endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
+import type { ConfigFlags, OtpSent, SessionTokens } from '../lib/api/types.js';
 import { safeNext } from '../lib/authFlow.js';
 import { startOAuth } from '../lib/oauth.js';
 import { countryByIso, isEmail, isPseudo, isStrongPassword, maskPhone, toE164 } from '../lib/phone.js';
 import { useAuth } from '../stores/authStore.js';
+import { toast } from '../stores/toastStore.js';
 
 type View = 'home' | 'email' | 'phone' | 'password' | 'register' | 'forgot';
 
@@ -62,6 +65,10 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
     const [phoneRaw, setPhoneRaw] = useState('');
     const [phone, setPhone] = useState<string | null>(null);
     const [phoneSent, setPhoneSent] = useState<OtpSent | null>(null);
+    // Attestation 15+ pour un compte créé par code (email / téléphone).
+    const [adult, setAdult] = useState(false);
+    // Inscription parent : étape « code reçu par email ».
+    const [registerSent, setRegisterSent] = useState<OtpSent | null>(null);
     // Mot de passe
     const [ident, setIdent] = useState('');
     const [password, setPassword] = useState('');
@@ -168,9 +175,10 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                 changeLabel="Changer d’adresse"
                 onChangeTarget={() => setEmailSent(null)}
                 onResend={() => endpoints.emailCode(email.trim())}
+                extra={<AdultCheck checked={adult} onChange={setAdult} />}
                 onVerify={async (code) => {
                     const p = pseudo.trim();
-                    await done(await endpoints.emailVerify({ email: email.trim(), code, ...(p ? { pseudo: p } : {}) }));
+                    await done(await endpoints.emailVerify({ email: email.trim(), code, ...(p ? { pseudo: p } : {}), ...attestation(adult) }));
                 }}
             />
         ) : (
@@ -203,9 +211,10 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                     changeLabel="Changer de numéro"
                     onChangeTarget={() => setPhoneSent(null)}
                     onResend={(ch) => endpoints.phoneCode(phone, ch ?? 'auto')}
+                    extra={<AdultCheck checked={adult} onChange={setAdult} />}
                     onVerify={async (code) => {
                         const p = pseudo.trim();
-                        await done(await endpoints.phoneVerify({ phone, code, ...(p ? { pseudo: p } : {}) }));
+                        await done(await endpoints.phoneVerify({ phone, code, ...(p ? { pseudo: p } : {}), ...attestation(adult) }));
                     }}
                 />
             ) : (
@@ -252,17 +261,33 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
     } else if (view === 'register') {
         const year = Number(birthYear);
         const age = birthYear ? new Date().getFullYear() - year : null;
-        body = (
+        const registerBody = { email: email.trim(), pseudo: pseudo.trim(), password, ...(year ? { birthYear: year } : {}) };
+        body = registerSent ? (
+            <OtpStep
+                target={email.trim()}
+                sent={registerSent}
+                changeLabel="Modifier mes informations"
+                onChangeTarget={() => setRegisterSent(null)}
+                onResend={() => endpoints.register(registerBody)}
+                onVerify={async (code) => {
+                    const tokens: SessionTokens = await endpoints.emailVerify({ email: email.trim(), code });
+                    if (tokens.alreadyRegistered) toast('Tu avais déjà un compte avec cette adresse : te voici dedans. Ton mot de passe n’a pas changé.', 'info');
+                    await done(tokens);
+                }}
+            />
+        ) : (
             <form
                 className="flex flex-col gap-4"
                 onSubmit={(e: FormEvent) => {
                     e.preventDefault();
                     if (!isEmail(email)) return setError('Cette adresse email ne semble pas valide.');
+                    if (moderatePseudo(pseudo.trim())) return setError(PSEUDO_NOT_ALLOWED_MESSAGE);
                     if (!isPseudo(pseudo)) return setError('Le pseudo doit faire de 3 à 16 caractères : lettres sans accent, chiffres, _ ou -.');
-                    if (!isStrongPassword(password)) return setError('Mot de passe trop faible : au moins 8 caractères dont 1 chiffre.');
+                    if (!isStrongPassword(password)) return setError('Mot de passe trop simple : au moins 8 caractères avec des lettres et des chiffres.');
                     if (age !== null && age < 15) return setError('Il faut avoir 15 ans ou plus. Demande à un parent de créer ton profil enfant.');
-                    if (!accept) return setError('Merci d’accepter les conditions d’utilisation et la politique de confidentialité.');
-                    void run(async () => done(await endpoints.register({ email: email.trim(), pseudo: pseudo.trim(), password, ...(year ? { birthYear: year } : {}) })));
+                    if (!accept) return setError('Coche la case : tu dois avoir 15 ans ou plus et accepter les conditions d’utilisation.');
+                    // Le compte n'est créé qu'après le code reçu par email (revue E1 : pas de pré-inscription d'une adresse).
+                    void run(async () => setRegisterSent(await endpoints.register(registerBody)));
                 }}
             >
                 <p className="rounded-2xl bg-surface-2 px-4 py-2">
@@ -274,7 +299,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                 <Field id="r-pseudo" label="Pseudo" hint="3 à 16 lettres sans accent ou chiffres, sans ton vrai nom.">
                     <input id="r-pseudo" className="field" autoComplete="nickname" maxLength={16} value={pseudo} onChange={(e) => setPseudo(e.target.value)} required />
                 </Field>
-                <Field id="r-pwd" label="Mot de passe" hint="Au moins 8 caractères dont 1 chiffre.">
+                <Field id="r-pwd" label="Mot de passe" hint="Au moins 8 caractères avec des lettres et des chiffres.">
                     <input id="r-pwd" className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
                 </Field>
                 <Field id="r-year" label="Année de naissance">
@@ -283,7 +308,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                 <label className="flex min-h-[48px] items-start gap-3 text-base">
                     <input type="checkbox" className="mt-1 h-6 w-6" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
                     <span>
-                        J’accepte les{' '}
+                        J’ai <strong>15 ans ou plus</strong> et j’accepte les{' '}
                         <Link to="/legal/cgu" className="underline">
                             conditions d’utilisation
                         </Link>{' '}
@@ -295,7 +320,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                     </span>
                 </label>
                 <Button type="submit" size="lg" block disabled={busy}>
-                    Créer mon compte
+                    Recevoir le code de confirmation
                 </Button>
             </form>
         );
@@ -313,7 +338,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                         });
                         return;
                     }
-                    if (!isStrongPassword(password)) return setError('Mot de passe trop faible : au moins 8 caractères dont 1 chiffre.');
+                    if (!isStrongPassword(password)) return setError('Mot de passe trop simple : au moins 8 caractères avec des lettres et des chiffres.');
                     void run(async () => {
                         await endpoints.passwordReset({ email: email.trim(), code: resetCode.trim(), newPassword: password });
                         setIdent(email.trim());
@@ -332,7 +357,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                         <Field id="f-code" label="Code reçu">
                             <input id="f-code" className="field" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={resetCode} onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))} required />
                         </Field>
-                        <Field id="f-pwd" label="Nouveau mot de passe" hint="Au moins 8 caractères dont 1 chiffre.">
+                        <Field id="f-pwd" label="Nouveau mot de passe" hint="Au moins 8 caractères avec des lettres et des chiffres.">
                             <input id="f-pwd" className="field" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
                         </Field>
                     </>
@@ -372,6 +397,7 @@ export default function LoginPage({ initialView = 'home' }: { initialView?: View
                         onClick={() => {
                             setEmailSent(null);
                             setPhoneSent(null);
+                            setRegisterSent(null);
                             setResetSent(false);
                             go('home');
                         }}

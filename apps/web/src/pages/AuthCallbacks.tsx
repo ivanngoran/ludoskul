@@ -70,14 +70,15 @@ export function OAuthCallback() {
             const intent = takeOAuthIntent();
             const code = params.get('code');
             const state = params.get('state') ?? '';
+            // Revue M2 : le `state` (lié au cookie signé posé par /url) accompagne TOUS les flux qui échangent un code.
             if (intent?.intent === 'link' && code) {
-                await endpoints.oauthLink(p, code);
+                await endpoints.oauthLink(p, code, state);
                 toast('Compte relié ✓', 'success');
                 navigate('/settings', { replace: true });
                 return;
             }
             if (intent?.intent === 'upgrade' && code) {
-                await setSession(await endpoints.guestUpgrade({ type: 'oauth', provider: p, code }));
+                await setSession(await endpoints.guestUpgrade({ type: 'oauth', provider: p, code, state }));
                 toast('Ta progression est sauvegardée ☁️✓', 'success');
                 navigate(intent.next, { replace: true });
                 return;

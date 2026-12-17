@@ -10,10 +10,28 @@ export interface PendingOAuth {
     at: number;
 }
 
-/** N'accepte qu'un chemin interne (« /… », jamais « //hote » ni URL absolue). */
-export function safeNext(next: string | null | undefined, fallback = '/play'): string {
-    if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
-    return next;
+/**
+ * N'accepte qu'un chemin interne de la même origine (revue M1, open redirect).
+ * Refuse : caractères de contrôle (tab/retour ligne que le parseur d'URL supprime : « /\t/evil.com »),
+ * antislash (« /\\evil.com » = « //evil.com » pour un navigateur), « //hote », schémas (« javascript: »),
+ * et toute valeur dont l'origine résolue diffère de la page courante.
+ */
+export function safeNext(next: string | null | undefined, fallback = '/play', origin: string = currentOrigin()): string {
+    if (!next || next.length > 2048) return fallback;
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+    if (!next.startsWith('/') || next.startsWith('//')) return fallback;
+    try {
+        const url = new URL(next, origin);
+        if (url.origin !== new URL(origin).origin || !url.pathname.startsWith('/')) return fallback;
+        return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+        return fallback;
+    }
+}
+
+function currentOrigin(): string {
+    return typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null' ? window.location.origin : 'http://localhost';
 }
 
 export function saveOAuthIntent(p: Omit<PendingOAuth, 'at'>): void {

@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ludoskul/ui';
+import { AdultCheck } from '../components/AdultCheck.js';
 import { Mascot } from '../components/Mascot.js';
 import { OtpStep } from '../components/OtpStep.js';
 import { PhoneInput } from '../components/PhoneInput.js';
 import { errorMessage } from '../lib/api/client.js';
-import { endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
+import { attestation, endpoints, type OAuthProvider } from '../lib/api/endpoints.js';
 import type { OtpSent } from '../lib/api/types.js';
 import { startOAuth } from '../lib/oauth.js';
 import { countryByIso, isEmail, maskPhone, toE164 } from '../lib/phone.js';
@@ -27,6 +28,7 @@ export default function SavePage() {
     const [method, setMethod] = useState<Method>('choose');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [adult, setAdult] = useState(false);
     const [email, setEmail] = useState('');
     const [country, setCountry] = useState('CI');
     const [phoneRaw, setPhoneRaw] = useState('');
@@ -125,7 +127,8 @@ export default function SavePage() {
                             changeLabel="Changer d’adresse"
                             onChangeTarget={() => setSent(null)}
                             onResend={() => endpoints.emailCode(email.trim(), 'link')}
-                            onVerify={async (code) => finish(await endpoints.guestUpgrade({ type: 'email', email: email.trim(), code }))}
+                            extra={<AdultCheck checked={adult} onChange={setAdult} label="Pour le classement public :" />}
+                            onVerify={async (code) => finish(await endpoints.guestUpgrade({ type: 'email', email: email.trim(), code }, attestation(adult)))}
                         />
                     ) : (
                         <form
@@ -153,7 +156,8 @@ export default function SavePage() {
                         changeLabel="Changer de numéro"
                         onChangeTarget={() => setSent(null)}
                         onResend={(ch) => endpoints.phoneCode(phone, ch ?? 'auto')}
-                        onVerify={async (code) => finish(await endpoints.guestUpgrade({ type: 'phone', phone, code }))}
+                        extra={<AdultCheck checked={adult} onChange={setAdult} label="Pour le classement public :" />}
+                        onVerify={async (code) => finish(await endpoints.guestUpgrade({ type: 'phone', phone, code }, attestation(adult)))}
                     />
                 ) : (
                     <form

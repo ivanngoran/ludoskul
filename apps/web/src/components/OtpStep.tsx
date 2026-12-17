@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@ludoskul/ui';
+import { PSEUDO_NOT_ALLOWED_MESSAGE, moderatePseudo } from '@ludoskul/shared';
 import { OtpInput } from './OtpInput.js';
 import { useCountdown } from '../hooks/useCountdown.js';
 import { errorMessage } from '../lib/api/client.js';
@@ -19,12 +20,14 @@ export interface OtpStepProps {
     askPseudo?: boolean;
     pseudo?: string;
     onPseudo?: (v: string) => void;
+    /** Contenu ajouté sous le pseudo (ex. case « 15 ans ou plus »). */
+    extra?: ReactNode;
 }
 
 const CHANNEL_LABEL: Record<string, string> = { whatsapp: 'sur WhatsApp', sms: 'par SMS', email: 'par email' };
 
 /** Étape « code reçu » commune email / téléphone (08b-§6). */
-export function OtpStep({ target, sent, onVerify, onResend, onChangeTarget, changeLabel, allowSms = false, askPseudo = false, pseudo = '', onPseudo }: OtpStepProps) {
+export function OtpStep({ target, sent, onVerify, onResend, onChangeTarget, changeLabel, allowSms = false, askPseudo = false, pseudo = '', onPseudo, extra }: OtpStepProps) {
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,11 @@ export function OtpStep({ target, sent, onVerify, onResend, onChangeTarget, chan
 
     const verify = async (c: string) => {
         if (c.length !== 6 || busy) return;
+        // Pré-vérification du pseudo (le serveur fait foi, revue E5) : message immédiat et bienveillant.
+        if (askPseudo && pseudo.trim() && moderatePseudo(pseudo.trim())) {
+            setError(PSEUDO_NOT_ALLOWED_MESSAGE);
+            return;
+        }
         setBusy(true);
         setError(null);
         try {
@@ -80,6 +88,7 @@ export function OtpStep({ target, sent, onVerify, onResend, onChangeTarget, chan
                     <input id="otp-pseudo" className="field" value={pseudo} maxLength={16} autoComplete="nickname" onChange={(e) => onPseudo(e.target.value)} />
                 </div>
             ) : null}
+            {extra}
             {error ? (
                 <p role="alert" className="rounded-2xl bg-danger px-4 py-2 font-bold text-danger-ink">
                     {error}
