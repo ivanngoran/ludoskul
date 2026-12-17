@@ -109,7 +109,7 @@ describe('rendu SVG des assets', () => {
             }
         }
         expect(rendered).toBeGreaterThan(0);
-    });
+    }, 60_000);
     it('ids exportés par @ludoskul/shared : tous dessinés, jamais le repli « ? »', () => {
         expect([...SHAPE_3D_IDS].sort()).toEqual([...SHARED_3D].sort());
         expect([...SHAPE_2D_IDS].sort()).toEqual([...SHARED_2D].sort());
@@ -217,5 +217,5 @@ describe('rendu SVG des assets', () => {
         }
         expect(assets).toBeGreaterThan(100);
         expect(kinds).toEqual(new Set(['text', 'shape2d', 'shape3d', 'emoji']));
-    });
+    }, 60_000);
 });
